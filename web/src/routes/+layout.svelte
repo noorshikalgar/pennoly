@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { clearApiCache } from '$lib/outbox.svelte';
 	import '../app.css';
 	import '@fontsource-variable/inter';
 	import '@fontsource/noto-sans-devanagari/400.css';
@@ -42,6 +43,8 @@
 			} catch (e) {
 				if (!(e instanceof ApiError && e.status === 401)) throw e;
 				session.me = null;
+				// The session ended: nothing of it stays in the offline copy.
+				await clearApiCache();
 				if (!PUBLIC.includes(page.url.pathname) || page.url.pathname === '/setup') {
 					const next = page.url.pathname === '/' ? '' : `?next=${encodeURIComponent(page.url.pathname + page.url.search)}`;
 					await goto(`/login${next}`, { replace: true });
@@ -52,6 +55,14 @@
 			failed = true;
 		}
 	}
+
+	// The service worker keeps the app (and recent data) working offline and
+	// makes it installable. Only built apps have one; the dev server does not.
+	$effect(() => {
+		if (!import.meta.env.DEV && 'serviceWorker' in navigator) {
+			navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch((e) => console.warn('service worker', e));
+		}
+	});
 
 	// Boot once; untrack so theme or URL changes do not re-run it.
 	$effect(() => {

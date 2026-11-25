@@ -1,10 +1,11 @@
 <script lang="ts">
-	import { LogOut, Menu as MenuIcon, Settings } from '@lucide/svelte';
+	import { CloudOff, LogOut, Menu as MenuIcon, RefreshCw, Settings } from '@lucide/svelte';
 	import { goto } from '$app/navigation';
 	import { api } from '$lib/api';
 	import { t } from '$lib/i18n/index.svelte';
+	import { clearApiCache, clearOutbox, flush, outbox } from '$lib/outbox.svelte';
 	import { session } from '$lib/stores.svelte';
-	import { ui } from '$lib/ui.svelte';
+	import { confirmDialog, ui } from '$lib/ui.svelte';
 	import Avatar from './Avatar.svelte';
 	import Logo from './Logo.svelte';
 	import Menu from './Menu.svelte';
@@ -12,7 +13,18 @@
 	let menu = $state<{ x: number; y: number } | null>(null);
 
 	async function signOut() {
+		if (outbox.ops.length) {
+			const ok = await confirmDialog({
+				title: t('offline.signOutTitle'),
+				message: t('offline.signOutConfirm', { n: outbox.ops.length }),
+				confirmLabel: t('common.signOut'),
+				danger: true
+			});
+			if (!ok) return;
+		}
 		await api.logout().catch(() => {});
+		await clearOutbox();
+		await clearApiCache();
 		session.me = null;
 		goto('/login');
 	}
@@ -25,6 +37,19 @@
 		</button>
 		<a href="/" class="lg:hidden mr-auto" aria-label="Pennoly"><Logo size={28} wordmark /></a>
 		<div class="flex items-center gap-1 ml-auto">
+			{#if outbox.ops.length}
+				<button
+					class="inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-xs font-semibold bg-warning-soft text-warning"
+					title={outbox.ops.map((o) => o.label).join('\n')}
+					onclick={() => flush()}
+				>
+					<RefreshCw size={14} class={outbox.syncing ? 'animate-spin' : ''} />{t('offline.waiting', { n: outbox.ops.length })}
+				</button>
+			{:else if !outbox.online}
+				<span class="inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-xs font-semibold bg-surface-2 text-muted" role="status">
+					<CloudOff size={14} />{t('offline.offline')}
+				</span>
+			{/if}
 			{#if session.me}
 				<button
 					class="rounded-full p-0.5 hover:ring-4 hover:ring-primary/15 transition"

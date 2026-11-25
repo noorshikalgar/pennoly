@@ -15,6 +15,7 @@
 	import { formatDate, formatMoney } from '$lib/format';
 	import { CATALOG, SECTIONS, catalogName, formatQty, parseItemText, sectionName, sectionStyle, sortedSections, type CatalogItem } from '$lib/grocery';
 	import { uuid } from '$lib/id';
+	import { pendingUnder, send } from '$lib/outbox.svelte';
 	import { t } from '$lib/i18n/index.svelte';
 	import { currentMe, toast } from '$lib/stores.svelte';
 	import type { ItemInput, ListItem, ListWithItems, Merchant, Section, SpendInput, Suggestion, Unit } from '$lib/types';
@@ -40,9 +41,27 @@
 	/** Writes in flight; polling waits for them, so it never undoes a tick. */
 	let pending = 0;
 
+	/** The list with changes still waiting to be sent laid over it. */
+	function withPending(l: ListWithItems): ListWithItems {
+		const prefix = `/lists/${l.id}/items/`;
+		let items = [...l.items];
+		for (const op of pendingUnder(prefix)) {
+			const [itemId, sub] = op.path.slice(prefix.length).split('/');
+			if (op.method === 'DELETE') items = items.filter((i) => i.id !== itemId);
+			else if (sub === 'check') items = items.map((i) => (i.id === itemId ? { ...i, checked: (op.body as { checked: boolean }).checked } : i));
+			else {
+				const b = op.body as ItemInput;
+				items = items.some((i) => i.id === itemId)
+					? items.map((i) => (i.id === itemId ? { ...i, ...b } : i))
+					: [...items, { id: itemId, sort: 1e9, created_by: null, updated_at: op.at, ...b }];
+			}
+		}
+		return { ...l, items };
+	}
+
 	async function load(quiet = false) {
 		try {
-			list = await api.list(id);
+			list = withPending(await api.list(id));
 		} catch (e) {
 			if (e instanceof ApiError && e.status === 404) missing = true;
 			else if (!quiet) reportError(e);
@@ -133,8 +152,8 @@
 		list.items = [...list.items, item];
 		pending++;
 		try {
-			const saved = await api.putItem(list.id, item.id, { ...item });
-			replace(saved);
+			const saved = await send<ListItem>('PUT', `/lists/${list.id}/items/${item.id}`, { ...item }, `${list.name}: ${item.name}`);
+			if (saved) replace(saved);
 		} catch (e) {
 			if (list) list.items = list.items.filter((i) => i.id !== item.id);
 			reportError(e);
@@ -185,7 +204,7 @@
 		replace({ ...item, checked });
 		pending++;
 		try {
-			await api.checkItem(list.id, item.id, checked);
+			await send('PUT', `/lists/${list.id}/items/${item.id}/check`, { checked }, `${list.name}: ${checked ? '✓' : '○'} ${item.name}`);
 		} catch (e) {
 			replace(item);
 			reportError(e);
@@ -199,7 +218,8 @@
 		replace({ ...item, ...input });
 		pending++;
 		try {
-			replace(await api.putItem(list.id, item.id, input));
+			const saved = await send<ListItem>('PUT', `/lists/${list.id}/items/${item.id}`, input, `${list.name}: ${input.name}`);
+			if (saved) replace(saved);
 		} catch (e) {
 			replace(item);
 			reportError(e);
@@ -214,7 +234,8 @@
 		list.items = list.items.filter((i) => i.id !== item.id);
 		pending++;
 		try {
-			await api.deleteItem(listId, item.id);
+			const sent = await send('DELETE', `/lists/${listId}/items/${item.id}`, undefined, `${list.name}: ${t('lists.removeItem')} ${item.name}`);
+			if (sent === null) return;
 			toast(t('lists.itemRemoved', { name: item.name }), 'success', {
 				label: t('common.undo'),
 				run: () =>

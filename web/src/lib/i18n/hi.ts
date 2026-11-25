@@ -550,6 +550,14 @@ export const hi: Record<MessageKey, string> = {
 	'groc.camphor': "कपूर",
 	'groc.flowers': "फूल",
 
+	'offline.offline': "ऑफ़लाइन",
+	'offline.waiting': "{n} भेजने बाक़ी",
+	'offline.savedForLater': "इंटरनेट नहीं है। {what} इस डिवाइस पर सेव है, ऑनलाइन होते ही भेज दिया जाएगा।",
+	'offline.synced': "ऑफ़लाइन किए बदलाव सेव हो गए",
+	'offline.dropped': "“{what}” सेव नहीं हुआ: {why}",
+	'offline.signOutTitle': "बदलाव अभी भेजे नहीं गए",
+	'offline.signOutConfirm': "ऑफ़लाइन किए {n} बदलाव सर्वर तक नहीं पहुँचे। अभी साइन आउट करने पर वे मिट जाएँगे।",
+
 	'errors.generic': 'कुछ गड़बड़ हो गई। कृपया फिर से कोशिश करें।',
 	'errors.network': 'सर्वर से संपर्क नहीं हो पा रहा। अपना कनेक्शन देखें।'
 };

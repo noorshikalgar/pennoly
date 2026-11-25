@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { api } from '$lib/api';
+	import { send } from '$lib/outbox.svelte';
 	import { reportError } from '$lib/actions';
 	import { category, changed } from '$lib/data.svelte';
 	import { formatDate, formatMoney, monthLabel } from '$lib/format';
@@ -15,13 +16,15 @@
 	const editing = !!o.paid_amount;
 
 	async function save(input: SpendInput) {
+		let sent;
 		try {
-			await api.payBill(o.bill.id, o.month, input);
+			sent = await send('PUT', `/bills/${o.bill.id}/payments/${o.month}`, input, `${o.bill.name} · ${formatMoney(input.amount, currentMe().currency)}`);
 		} catch (err) {
 			reportError(err);
 			throw err;
 		}
 		changed();
+		if (sent === null) return void toast(t('offline.savedForLater', { what: o.bill.name }), 'info');
 		toast(t('bills.paidToast', { name: o.bill.name, amount: formatMoney(input.amount, currentMe().currency) }), 'success', {
 			label: t('common.undo'),
 			run: () => api.unpayBill(o.bill.id, o.month).then(changed).catch(reportError)

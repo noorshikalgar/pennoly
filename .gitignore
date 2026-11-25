@@ -1,6 +1,7 @@
 # Rust
 /target/
 /target-test/
+/target-prod/
 **/*.rs.bk
 
 # Node / SvelteKit
