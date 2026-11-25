@@ -34,10 +34,11 @@ pub struct EntryRow {
     updated_at: i64,
     bill_id: Option<String>,
     bill_month: Option<String>,
+    planned_id: Option<String>,
 }
 
 pub const ENTRY_COLS: &str =
-    "e.id, e.kind, e.owner_id, e.amount, e.category_id, e.date, e.note, e.paid_by, e.method, e.created_by, e.created_at, e.updated_at, e.bill_id, e.bill_month";
+    "e.id, e.kind, e.owner_id, e.amount, e.category_id, e.date, e.note, e.paid_by, e.method, e.created_by, e.created_at, e.updated_at, e.bill_id, e.bill_month, e.planned_id";
 
 #[derive(Serialize)]
 pub struct EntryDto {
@@ -56,6 +57,7 @@ pub struct EntryDto {
     /// Set when the entry is the payment of a bill.
     bill_id: Option<String>,
     bill_month: Option<String>,
+    planned_id: Option<String>,
 }
 
 impl From<EntryRow> for EntryDto {
@@ -75,6 +77,7 @@ impl From<EntryRow> for EntryDto {
             updated_at: iso(r.updated_at),
             bill_id: r.bill_id,
             bill_month: r.bill_month,
+            planned_id: r.planned_id,
         }
     }
 }
@@ -95,6 +98,11 @@ impl BookFilter {
             "personal" => Ok(BookFilter::Personal),
             _ => Err(AppError::bad("book must be all, family or personal")),
         }
+    }
+
+    /// The same condition on another table's `owner_id` (`alias` is its alias).
+    pub fn sql_on(self, alias: &str) -> String {
+        self.sql().replace("e.owner_id", &format!("{alias}.owner_id"))
     }
 
     /// SQL condition on `e.owner_id`; the single `?` is the user's id.
@@ -281,6 +289,11 @@ pub async fn put(
             // family; only the person who added it may do that.
             if old.owner_id.is_none() && personal && old.created_by.as_deref() != Some(user.id.as_str()) {
                 return Err(AppError::Forbidden);
+            }
+            // A bill payment or a recorded plan belongs to its bill's or plan's book.
+            let linked = old.bill_id.is_some() || old.planned_id.is_some();
+            if linked && (old.owner_id.is_some() != personal || kind != "expense") {
+                return Err(AppError::Conflict("this entry pays a bill or a plan; it stays an expense in the same book".into()));
             }
             sqlx::query(
                 "UPDATE entries SET kind = ?, owner_id = ?, amount = ?, category_id = ?, date = ?, note = ?,
