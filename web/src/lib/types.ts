@@ -74,6 +74,8 @@ export interface Entry {
 	bill_month: string | null;
 	/** The plan this entry recorded. */
 	planned_id: string | null;
+	/** The shopping list this entry paid for. */
+	list_id: string | null;
 }
 
 /** What the add / edit form sends. */
@@ -217,4 +219,89 @@ export interface SpendInput {
 	paid_by: string | null;
 	note: string | null;
 	entry_id: string;
+}
+
+// ---- Shopping lists ---------------------------------------------------------
+
+export type Section =
+	| 'vegetables'
+	| 'fruits'
+	| 'dairy'
+	| 'grains'
+	| 'pulses'
+	| 'spices'
+	| 'snacks'
+	| 'beverages'
+	| 'bakery'
+	| 'frozen'
+	| 'cleaning'
+	| 'personal_care'
+	| 'baby'
+	| 'pooja'
+	| 'other';
+
+export type Unit = 'kg' | 'g' | 'l' | 'ml' | 'pc' | 'pack' | 'dozen' | 'box' | 'bottle';
+
+export interface Merchant {
+	id: string;
+	name: string;
+	/** Digits with the country code, for wa.me links. */
+	phone: string | null;
+	note: string | null;
+	created_at: string;
+	updated_at: string;
+}
+
+export interface ShoppingList {
+	id: string;
+	name: string;
+	month: string | null;
+	merchant_id: string | null;
+	created_by: string | null;
+	item_count: number;
+	checked_count: number;
+	estimate: number;
+	entry_id: string | null;
+	spent: number | null;
+	spent_on: string | null;
+	created_at: string;
+	updated_at: string;
+}
+
+export interface ListItem {
+	id: string;
+	name: string;
+	qty: number | null;
+	unit: Unit | null;
+	section: Section;
+	price: number | null;
+	note: string | null;
+	checked: boolean;
+	sort: number;
+	created_by: string | null;
+	updated_at: number;
+}
+
+export interface ListWithItems extends ShoppingList {
+	items: ListItem[];
+}
+
+export interface ItemInput {
+	name: string;
+	qty: number | null;
+	unit: Unit | null;
+	section: Section;
+	price: number | null;
+	note: string | null;
+	checked: boolean;
+	sort?: number;
+}
+
+export interface Suggestion {
+	name: string;
+	qty: number | null;
+	unit: Unit | null;
+	section: Section;
+	price: number | null;
+	times: number;
 }

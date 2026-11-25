@@ -13,6 +13,8 @@ mod budgets;
 mod categories;
 mod entries;
 mod forecast;
+mod lists;
+mod merchants;
 mod planned;
 
 pub fn api() -> Router<AppState> {
@@ -43,6 +45,15 @@ pub fn api() -> Router<AppState> {
         .route("/planned/{id}", put(planned::update).delete(planned::remove))
         .route("/planned/{id}/record", put(planned::record).delete(planned::unrecord))
         .route("/forecast", get(forecast::forecast))
+        .route("/merchants", get(merchants::list).post(merchants::create))
+        .route("/merchants/{id}", put(merchants::update).delete(merchants::remove))
+        .route("/lists", get(lists::list).post(lists::create))
+        .route("/lists/suggestions", get(lists::suggestions))
+        .route("/lists/{id}", get(lists::get_one).put(lists::update).delete(lists::remove))
+        .route("/lists/{id}/uncheck", post(lists::uncheck_all))
+        .route("/lists/{id}/done", put(lists::done).delete(lists::undone))
+        .route("/lists/{id}/items/{item}", put(lists::put_item).delete(lists::remove_item))
+        .route("/lists/{id}/items/{item}/check", put(lists::check_item))
         .layer(CompressionLayer::new())
         // Unknown API paths are a JSON 404, never the web app's index.html.
         .fallback(|| async { crate::error::AppError::NotFound })

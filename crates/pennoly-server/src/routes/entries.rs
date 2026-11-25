@@ -35,10 +35,11 @@ pub struct EntryRow {
     bill_id: Option<String>,
     bill_month: Option<String>,
     planned_id: Option<String>,
+    list_id: Option<String>,
 }
 
 pub const ENTRY_COLS: &str =
-    "e.id, e.kind, e.owner_id, e.amount, e.category_id, e.date, e.note, e.paid_by, e.method, e.created_by, e.created_at, e.updated_at, e.bill_id, e.bill_month, e.planned_id";
+    "e.id, e.kind, e.owner_id, e.amount, e.category_id, e.date, e.note, e.paid_by, e.method, e.created_by, e.created_at, e.updated_at, e.bill_id, e.bill_month, e.planned_id, e.list_id";
 
 #[derive(Serialize)]
 pub struct EntryDto {
@@ -58,6 +59,7 @@ pub struct EntryDto {
     bill_id: Option<String>,
     bill_month: Option<String>,
     planned_id: Option<String>,
+    list_id: Option<String>,
 }
 
 impl From<EntryRow> for EntryDto {
@@ -78,6 +80,7 @@ impl From<EntryRow> for EntryDto {
             bill_id: r.bill_id,
             bill_month: r.bill_month,
             planned_id: r.planned_id,
+            list_id: r.list_id,
         }
     }
 }
@@ -290,10 +293,11 @@ pub async fn put(
             if old.owner_id.is_none() && personal && old.created_by.as_deref() != Some(user.id.as_str()) {
                 return Err(AppError::Forbidden);
             }
-            // A bill payment or a recorded plan belongs to its bill's or plan's book.
-            let linked = old.bill_id.is_some() || old.planned_id.is_some();
+            // A bill payment, a recorded plan or a shopping trip belongs to
+            // its bill's, plan's or list's book.
+            let linked = old.bill_id.is_some() || old.planned_id.is_some() || old.list_id.is_some();
             if linked && (old.owner_id.is_some() != personal || kind != "expense") {
-                return Err(AppError::Conflict("this entry pays a bill or a plan; it stays an expense in the same book".into()));
+                return Err(AppError::Conflict("this entry pays a bill, a plan or a shopping list; it stays an expense in the same book".into()));
             }
             sqlx::query(
                 "UPDATE entries SET kind = ?, owner_id = ?, amount = ?, category_id = ?, date = ?, note = ?,

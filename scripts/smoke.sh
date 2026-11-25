@@ -442,4 +442,103 @@ api "$ADMIN" DELETE "/api/planned/$PD" > /dev/null
 [ "$(api "$ADMIN" GET "/api/entries/$RE" | jget "['planned_id']")" = "None" ] || fail "entry kept"
 ok "removing a recorded plan keeps its entry as an ordinary expense"
 
+# --- shops and shopping lists -----------------------------------------------------------
+SH=$(api "$ADMIN" POST /api/merchants '{"name":"  Sharma   Kirana ","phone":"098765-43210","note":"Delivers after 5"}')
+SHOPID=$(echo "$SH" | jget "['id']")
+[ "$(echo "$SH" | jget "['name']")" = "Sharma Kirana" ] && [ "$(echo "$SH" | jget "['phone']")" = "919876543210" ] || fail "shop: $SH"
+ok "a shop is added with its WhatsApp number tidied (+91)"
+expect 400 "a phone number must look like one" "$ADMIN" POST /api/merchants '{"name":"X","phone":"call me"}'
+expect 400 "a short number is refused" "$ADMIN" POST /api/merchants '{"name":"X","phone":"12345"}'
+api "$MJ" PUT "/api/merchants/$SHOPID" '{"name":"Sharma Kirana","phone":"+91 99887 76655"}' | grep -q '"919988776655"' || fail "member edits shop"
+ok "any member can change a shop"
+
+L=$(api "$ADMIN" POST /api/lists "{\"name\":\"November groceries\",\"month\":\"$MONTH\",\"merchant_id\":\"$SHOPID\"}")
+LID=$(echo "$L" | jget "['id']")
+[ "$(echo "$L" | jget "['item_count']")" = "0" ] && [ "$(echo "$L" | jget "['merchant_id']")" = "$SHOPID" ] || fail "list: $L"
+ok "a monthly list for a shop is made"
+expect 400 "a list needs a name" "$ADMIN" POST /api/lists '{"name":" "}'
+expect 400 "a list's shop must exist" "$ADMIN" POST /api/lists "{\"name\":\"X\",\"merchant_id\":\"$(uuid)\"}"
+expect 400 "a list's month must be real" "$ADMIN" POST /api/lists '{"name":"X","month":"2026-13"}'
+
+I1=$(uuid); I2=$(uuid); I3=$(uuid)
+item() { printf '{"name":"%s","qty":%s,"unit":%s,"section":"%s","price":%s%s}' "$@"; }
+api "$ADMIN" PUT "/api/lists/$LID/items/$I1" "$(item "Atta" 10 '"kg"' grains 45000)" > /dev/null
+api "$MJ" PUT "/api/lists/$LID/items/$I2" "$(item "Toor dal" 2 '"kg"' pulses 36000)" > /dev/null
+api "$MJ" PUT "/api/lists/$LID/items/$I3" "$(item "Milk" 4 '"l"' dairy null)" > /dev/null
+api "$ADMIN" PUT "/api/lists/$LID/items/$I1" "$(item "Atta (Aashirvaad)" 10 '"kg"' grains 48000)" > /dev/null
+G=$(api "$ADMIN" GET "/api/lists/$LID")
+echo "$G" | python -c "
+import sys,json
+d=json.load(sys.stdin)
+assert d['item_count']==3 and d['estimate']==48000+36000, d
+names=[i['name'] for i in d['items']]
+assert names==['Atta (Aashirvaad)','Toor dal','Milk'], names
+assert d['items'][2]['qty']==4 and d['items'][2]['unit']=='l' and d['items'][2]['price'] is None
+" || fail "items: $G"
+ok "both can add items; putting the same id again updates it, never doubles it"
+expect 400 "an item needs a known unit" "$ADMIN" PUT "/api/lists/$LID/items/$(uuid)" "$(item X 1 '"bucket"' other null)"
+expect 400 "an item needs a known section" "$ADMIN" PUT "/api/lists/$LID/items/$(uuid)" "$(item X 1 null aisle9 null)"
+expect 400 "an item's quantity is above 0" "$ADMIN" PUT "/api/lists/$LID/items/$(uuid)" "$(item X -1 null other null)"
+expect 400 "an item needs a name" "$ADMIN" PUT "/api/lists/$LID/items/$(uuid)" "$(item " " 1 null other null)"
+expect 200 "tick an item" "$MJ" PUT "/api/lists/$LID/items/$I2/check" '{"checked":true}'
+[ "$(api "$ADMIN" GET "/api/lists/$LID" | jget "['checked_count']")" = "1" ] || fail "ticked"
+expect 404 "ticking an item of another list says not found" "$MJ" PUT "/api/lists/$(uuid)/items/$I2/check" '{"checked":true}'
+
+L2=$(api "$ADMIN" POST /api/lists '{"name":"Party"}' | jget "['id']")
+expect 409 "an item id on another list is never taken over" "$ADMIN" PUT "/api/lists/$L2/items/$I1" "$(item Cake 1 null bakery null)"
+COPY=$(api "$MJ" POST /api/lists "{\"name\":\"December groceries\",\"copy_from\":\"$LID\"}")
+echo "$COPY" | python -c "
+import sys,json
+d=json.load(sys.stdin)
+assert [i['name'] for i in d['items']]==['Atta (Aashirvaad)','Toor dal','Milk'], d
+assert d['checked_count']==0 and all(not i['checked'] for i in d['items'])
+assert not set(i['id'] for i in d['items']) & {'$I1','$I2','$I3'}
+" || fail "copy: $COPY"
+ok "a new list can start from an earlier one, all unticked, with new ids"
+CL=$(echo "$COPY" | jget "['id']")
+SUG=$(api "$ADMIN" GET /api/lists/suggestions)
+echo "$SUG" | python -c "
+import sys,json
+s={x['name'].lower():x for x in json.load(sys.stdin)}
+assert s['milk']['times']==2 and s['milk']['unit']=='l' and s['milk']['section']=='dairy', s
+" || fail "suggestions: $SUG"
+ok "frequent items are suggested with how they were last bought"
+
+# Done shopping.
+D=$(api "$MJ" PUT "/api/lists/$LID/done" "{\"amount\":91250,\"method\":\"upi\",\"paid_by\":\"$ASHA\"}")
+DE=$(echo "$D" | jget "['entry_id']")
+[ "$(echo "$D" | jget "['spent']")" = "91250" ] || fail "done: $D"
+E=$(api "$ADMIN" GET "/api/entries/$DE")
+[ "$(echo "$E" | jget "['category_id']")" = "$GROC" ] && [ "$(echo "$E" | jget "['book']")" = "family" ] \
+  && [ "$(echo "$E" | jget "['paid_by']")" = "$ASHA" ] && [ "$(echo "$E" | jget "['note']")" = "November groceries" ] \
+  && [ "$(echo "$E" | jget "['list_id']")" = "$LID" ] || fail "shopping entry: $E"
+ok "done shopping records a family Groceries expense linked to the list"
+api "$ADMIN" PUT "/api/lists/$LID/done" '{"amount":93000}' > /dev/null
+[ "$(api "$ADMIN" GET "/api/entries/$DE" | jget "['amount']")" = "93000" ] || fail "corrected"
+ok "doing it again corrects the same expense"
+expect 409 "a shopping expense cannot move to a personal book" "$MJ" PUT "/api/entries/$DE" "$(entry expense personal 93000 "$GROC" "$TODAY")"
+expect 400 "shopping needs an expense category" "$ADMIN" PUT "/api/lists/$LID/done" "{\"amount\":100,\"category_id\":\"$SAL\"}"
+[ "$(api "$ADMIN" GET /api/lists | jget "[-1]['id']")" = "$LID" ] || fail "done lists last"
+ok "lists already shopped come after the open ones"
+api "$ADMIN" DELETE "/api/lists/$LID/done" > /dev/null
+expect 404 "undoing it deletes the expense" "$ADMIN" GET "/api/entries/$DE"
+expect 404 "undoing twice says not found" "$ADMIN" DELETE "/api/lists/$LID/done"
+U=$(api "$ADMIN" POST "/api/lists/$LID/uncheck")
+[ "$(echo "$U" | jget "['checked_count']")" = "0" ] || fail "uncheck all"
+ok "everything can be unticked to use the list again"
+expect 200 "remove an item" "$MJ" DELETE "/api/lists/$LID/items/$I3"
+expect 404 "removing it again says not found" "$MJ" DELETE "/api/lists/$LID/items/$I3"
+
+# Removing.
+DE=$(api "$ADMIN" PUT "/api/lists/$LID/done" '{"amount":50000}' | jget "['entry_id']")
+api "$ADMIN" DELETE "/api/merchants/$SHOPID" > /dev/null
+[ "$(api "$ADMIN" GET "/api/lists/$LID" | jget "['merchant_id']")" = "None" ] || fail "shop cleared"
+ok "removing a shop leaves its lists without a shop"
+api "$ADMIN" DELETE "/api/lists/$LID" > /dev/null
+expect 404 "a removed list is gone" "$ADMIN" GET "/api/lists/$LID"
+[ "$(api "$ADMIN" GET "/api/entries/$DE" | jget "['list_id']")" = "None" ] || fail "entry kept"
+ok "removing a shopped list keeps its expense"
+api "$ADMIN" DELETE "/api/lists/$L2" > /dev/null; api "$ADMIN" DELETE "/api/lists/$CL" > /dev/null
+expect 401 "lists need a signed-in member" "$ANON" GET /api/lists
+
 echo "All $pass smoke checks passed."

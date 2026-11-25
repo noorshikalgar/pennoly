@@ -5,7 +5,7 @@
 	import { NAV, isActive } from '$lib/nav';
 
 	const path = $derived(page.url.pathname);
-	const tabs = $derived(NAV.filter((n) => n.bottom).slice(0, 4));
+	const tabs = $derived(NAV.filter((n) => n.bottom).slice(0, 5));
 </script>
 
 <nav
