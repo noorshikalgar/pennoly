@@ -72,6 +72,8 @@ export interface Entry {
 	/** Set when this entry paid a bill. */
 	bill_id: string | null;
 	bill_month: string | null;
+	/** The plan this entry recorded. */
+	planned_id: string | null;
 }
 
 /** What the add / edit form sends. */
@@ -139,4 +141,80 @@ export interface DueList {
 	items: Occurrence[];
 	due_total: Paise;
 	paid_total: Paise;
+}
+
+// ---- Planning -------------------------------------------------------------
+
+export interface Budget {
+	id: string;
+	book: Book;
+	/** null: all spending in the book. */
+	category_id: string | null;
+	amount: number;
+	spent: number;
+}
+
+export interface BudgetList {
+	month: string;
+	items: Budget[];
+}
+
+export interface Plan {
+	id: string;
+	name: string;
+	book: Book;
+	category_id: string;
+	amount: number;
+	month: string;
+	note: string | null;
+	entry_id: string | null;
+	spent: number | null;
+	spent_on: string | null;
+	created_at: string;
+	updated_at: string;
+}
+
+export interface PlanInput {
+	name: string;
+	book: Book;
+	category_id: string;
+	amount: number;
+	month: string;
+	note: string | null;
+}
+
+export interface Expected {
+	kind: 'bill' | 'plan';
+	id: string;
+	name: string;
+	category_id: string;
+	amount: number;
+}
+
+export interface MonthForecast {
+	month: string;
+	spent: number;
+	usual: number;
+	bills: number;
+	planned: number;
+	total: number;
+	income: number;
+	items: Expected[];
+}
+
+export interface Forecast {
+	basis_months: number;
+	usual: number;
+	income: number;
+	months: MonthForecast[];
+}
+
+/** What spending a plan records, like paying a bill. */
+export interface SpendInput {
+	amount: number;
+	date: string;
+	method: PayMethod | null;
+	paid_by: string | null;
+	note: string | null;
+	entry_id: string;
 }

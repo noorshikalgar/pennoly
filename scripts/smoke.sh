@@ -308,4 +308,138 @@ ok "removing a bill keeps its payments as ordinary expenses"
 api "$ADMIN" DELETE "/api/bills/$VB" > /dev/null
 expect 200 "once no bill uses it, the category can be removed" "$ADMIN" DELETE "/api/categories/$VAN"
 
+# --- budgets ------------------------------------------------------------------------
+spent_in() { # spent_in <jar> <book> [category] -> this month's expense total in that book
+  api "$1" GET "/api/entries?month=$MONTH&book=$2&kind=expense&limit=1000" | python -c "
+import sys,json
+cat=sys.argv[1] or None
+print(sum(e['amount'] for e in json.load(sys.stdin) if cat is None or e['category_id']==cat))" "${3:-}"
+}
+BUD=$(api "$ADMIN" PUT /api/budgets "{\"book\":\"family\",\"category_id\":\"$ELEC\",\"amount\":200000}")
+BE=$(echo "$BUD" | jget "['id']")
+[ "$(echo "$BUD" | jget "['spent']")" = "$(spent_in "$ADMIN" family "$ELEC")" ] || fail "budget spent: $BUD"
+ok "a family budget for a category shows this month's spending in it"
+BUD2=$(api "$MJ" PUT /api/budgets "{\"book\":\"family\",\"category_id\":\"$ELEC\",\"amount\":250000}")
+[ "$(echo "$BUD2" | jget "['id']")" = "$BE" ] && [ "$(echo "$BUD2" | jget "['amount']")" = "250000" ] || fail "budget replaced: $BUD2"
+ok "setting it again (by any member) changes the same budget"
+ALLB=$(api "$ADMIN" PUT /api/budgets '{"book":"family","category_id":null,"amount":5000000}')
+[ "$(echo "$ALLB" | jget "['spent']")" = "$(spent_in "$ADMIN" family)" ] || fail "overall budget: $ALLB"
+ok "an overall family budget counts all family spending"
+MBUD=$(api "$MJ" PUT /api/budgets '{"book":"personal","category_id":null,"amount":300000}' | jget "['id']")
+api "$ADMIN" GET "/api/budgets?month=$MONTH" | grep -q "$MBUD" && fail "personal budget listed for someone else"
+expect 404 "someone else's personal budget cannot be removed" "$ADMIN" DELETE "/api/budgets/$MBUD"
+[ "$(api "$MJ" GET "/api/budgets?month=$MONTH&book=personal" | python -c "import sys,json; print([b['id'] for b in json.load(sys.stdin)['items']])")" = "['$MBUD']" ] || fail "own budgets"
+ok "a personal budget is only its owner's"
+expect 400 "a budget needs an expense category" "$ADMIN" PUT /api/budgets "{\"book\":\"family\",\"category_id\":\"$SAL\",\"amount\":100}"
+expect 400 "a budget needs an amount" "$ADMIN" PUT /api/budgets '{"book":"family","category_id":null,"amount":0}'
+expect 400 "a budget needs a book" "$ADMIN" PUT /api/budgets '{"book":"both","category_id":null,"amount":100}'
+TMPC=$(api "$ADMIN" POST /api/categories '{"kind":"expense","name":"Hobby","icon":"tag","color":"#0ea5e9"}' | jget "['id']")
+api "$ADMIN" PUT /api/budgets "{\"book\":\"family\",\"category_id\":\"$TMPC\",\"amount\":100}" > /dev/null
+api "$ADMIN" DELETE "/api/categories/$TMPC" > /dev/null
+api "$ADMIN" GET /api/budgets | grep -q "$TMPC" && fail "budget of a removed category"
+ok "removing a category removes its budget"
+expect 200 "remove a budget" "$ADMIN" DELETE "/api/budgets/$BE"
+expect 404 "removing it again says not found" "$ADMIN" DELETE "/api/budgets/$BE"
+
+# --- planned expenses ---------------------------------------------------------------
+M2N=$(m_add "$MONTH" 2); M3N=$(m_add "$MONTH" 3)
+SHOP=$(cat_id shopping)
+plan() { printf '{"name":"%s","book":"%s","category_id":"%s","amount":%s,"month":"%s"%s}' "$@"; }
+PL=$(api "$ADMIN" POST /api/planned "$(plan " Diwali   shopping " family "$SHOP" 1500000 "$M2N" ',"note":"Clothes and sweets"')")
+PD=$(echo "$PL" | jget "['id']")
+[ "$(echo "$PL" | jget "['name']")" = "Diwali shopping" ] && [ "$(echo "$PL" | jget "['entry_id']")" = "None" ] || fail "plan: $PL"
+ok "a family plan for a coming month is added"
+expect 400 "a plan needs an expense category" "$ADMIN" POST /api/planned "$(plan X family "$SAL" 100 "$MN")"
+expect 400 "a plan needs a real month" "$ADMIN" POST /api/planned "$(plan X family "$SHOP" 100 "2026-13")"
+expect 400 "a plan within ten years" "$ADMIN" POST /api/planned "$(plan X family "$SHOP" 100 "2099-01")"
+expect 400 "a plan needs a name" "$ADMIN" POST /api/planned "$(plan "   " family "$SHOP" 100 "$MN")"
+MP=$(api "$MJ" POST /api/planned "$(plan "Phone" personal "$SHOP" 2500000 "$MN")" | jget "['id']")
+api "$ADMIN" GET /api/planned | grep -q "$MP" && fail "personal plan listed for someone else"
+expect 404 "someone else's personal plan cannot be changed" "$ADMIN" PUT "/api/planned/$MP" "$(plan Phone family "$SHOP" 100 "$MN")"
+expect 404 "someone else's personal plan cannot be recorded" "$ADMIN" PUT "/api/planned/$MP/record" '{"amount":100}'
+expect 404 "someone else's personal plan cannot be removed" "$ADMIN" DELETE "/api/planned/$MP"
+ok "a personal plan is only its owner's"
+expect 403 "only who added a family plan may make it personal" "$MJ" PUT "/api/planned/$PD" "$(plan Diwali personal "$SHOP" 1500000 "$M2N")"
+
+# --- forecast -------------------------------------------------------------------------
+FC=$(api "$ADMIN" GET "/api/forecast?months=4&book=family")
+echo "$FC" | python -c "
+import sys,json
+f=json.load(sys.stdin)
+ms=f['months']
+assert [m['month'] for m in ms]==['$MONTH','$MN','$M2N','$M3N'], ms
+for m in ms:
+    assert m['total']==m['spent']+m['usual']+m['bills']+m['planned'], m
+    assert m['bills']==sum(i['amount'] for i in m['items'] if i['kind']=='bill'), m
+    assert m['planned']==sum(i['amount'] for i in m['items'] if i['kind']=='plan'), m
+names=lambda m:sorted(i['name'] for i in m['items'])
+assert names(ms[1])==['Electricity (MSEB)','School fees'], names(ms[1])
+assert ms[1]['bills']==180000+2500000, ms[1]
+assert names(ms[2])==['Diwali shopping','Electricity (MSEB)'] and ms[2]['planned']==1500000, ms[2]
+assert all(m['usual']==f['usual'] and m['income']==f['income'] for m in ms[1:]), ms
+assert 0<=f['basis_months']<=3
+assert ms[0]['spent']>0 and ms[0]['usual']<=f['usual']
+assert not any(i['name'] in ('Gym','Phone') for m in ms for i in m['items']), 'personal items leaked'
+" || fail "forecast: $FC"
+ok "the forecast adds bills, plans and usual spending per month, family book only"
+MFC=$(api "$MJ" GET "/api/forecast?months=2&book=personal")
+echo "$MFC" | python -c "
+import sys,json
+ms=json.load(sys.stdin)['months']
+assert [i['name'] for i in ms[0]['items']]==['Gym'], ms[0]
+assert sorted(i['name'] for i in ms[1]['items'])==['Gym','Phone'] and ms[1]['planned']==2500000, ms[1]
+" || fail "personal forecast: $MFC"
+ok "a personal forecast has the person's own bills and plans"
+expect 400 "forecast book must be valid" "$ADMIN" GET "/api/forecast?book=nobody"
+
+# The usual spending is the average of the last full months, without bills and plans.
+N=$(echo "$FC" | jget "['basis_months']")
+TOT=0
+for k in $(seq 1 "$N"); do
+  MK=$(m_add "$MONTH" "-$k")
+  T=$(api "$ADMIN" GET "/api/entries?month=$MK&book=family&kind=expense&limit=1000" | python -c "
+import sys,json; print(sum(e['amount'] for e in json.load(sys.stdin) if e['bill_id'] is None and e['planned_id'] is None))")
+  TOT=$((TOT + T))
+done
+if [ "$N" -gt 0 ]; then
+  [ "$(echo "$FC" | jget "['usual']")" = "$(( (TOT + N / 2) / N ))" ] || fail "usual: $TOT over $N months"
+fi
+ok "usual spending is the average of recent full months ($N)"
+
+# Recording a plan.
+REC=$(api "$MJ" PUT "/api/planned/$PD/record" "{\"amount\":1625000,\"date\":\"$TODAY\",\"method\":\"card\",\"paid_by\":\"$ASHA\"}")
+RE=$(echo "$REC" | jget "['entry_id']")
+[ "$(echo "$REC" | jget "['spent']")" = "1625000" ] || fail "recorded: $REC"
+R=$(api "$ADMIN" GET "/api/entries/$RE")
+[ "$(echo "$R" | jget "['planned_id']")" = "$PD" ] && [ "$(echo "$R" | jget "['category_id']")" = "$SHOP" ] \
+  && [ "$(echo "$R" | jget "['paid_by']")" = "$ASHA" ] && [ "$(echo "$R" | jget "['note']")" = "Diwali shopping" ] || fail "plan entry: $R"
+ok "recording a plan creates an expense linked to it"
+api "$MJ" PUT "/api/planned/$PD/record" '{"amount":1600000}' > /dev/null
+[ "$(api "$ADMIN" GET "/api/entries/$RE" | jget "['amount']")" = "1600000" ] || fail "record corrected"
+ok "recording again corrects the same entry"
+api "$ADMIN" GET "/api/forecast?months=4&book=family" | grep -q '"Diwali shopping"' && fail "recorded plan still forecast"
+ok "a recorded plan leaves the forecast"
+entry() { printf '{"kind":"%s","book":"%s","amount":%s,"category_id":"%s","date":"%s"}' "$@"; }
+expect 409 "a plan's entry cannot move to a personal book" "$MJ" PUT "/api/entries/$RE" "$(entry expense personal 1600000 "$SHOP" "$TODAY")"
+expect 409 "a plan's entry cannot become income" "$ADMIN" PUT "/api/entries/$RE" "$(entry income family 1600000 "$SAL" "$TODAY")"
+expect 200 "a plan's entry can still be corrected" "$ADMIN" PUT "/api/entries/$RE" "$(entry expense family 1610000 "$SHOP" "$TODAY")"
+[ "$(api "$ADMIN" GET /api/planned | python -c "import sys,json; print([p['spent'] for p in json.load(sys.stdin) if p['id']=='$PD'][0])")" = "1610000" ] || fail "spent follows entry"
+expect 409 "a recorded plan cannot change book" "$ADMIN" PUT "/api/planned/$PD" "$(plan Diwali personal "$SHOP" 1500000 "$M2N")"
+api "$ADMIN" DELETE "/api/entries/$RE" > /dev/null
+[ "$(api "$ADMIN" GET /api/planned | python -c "import sys,json; print([p['entry_id'] for p in json.load(sys.stdin) if p['id']=='$PD'][0])")" = "None" ] || fail "reopened"
+ok "deleting the entry opens the plan again"
+RE=$(api "$ADMIN" PUT "/api/planned/$PD/record" '{"amount":1500000}' | jget "['entry_id']")
+api "$ADMIN" DELETE "/api/planned/$PD/record" > /dev/null
+expect 404 "taking back a recording deletes its entry" "$ADMIN" GET "/api/entries/$RE"
+expect 404 "taking back twice says not found" "$ADMIN" DELETE "/api/planned/$PD/record"
+RE=$(api "$ADMIN" PUT "/api/planned/$PD/record" '{"amount":1500000}' | jget "['entry_id']")
+TOY=$(api "$ADMIN" POST /api/categories '{"kind":"expense","name":"Toys","icon":"tag","color":"#ec4899"}' | jget "['id']")
+TP=$(api "$ADMIN" POST /api/planned "$(plan "Birthday gift" family "$TOY" 200000 "$MN")" | jget "['id']")
+expect 409 "a category used by a plan cannot be removed" "$ADMIN" DELETE "/api/categories/$TOY"
+api "$ADMIN" DELETE "/api/planned/$TP" > /dev/null
+expect 200 "once no plan uses it, the category can be removed" "$ADMIN" DELETE "/api/categories/$TOY"
+api "$ADMIN" DELETE "/api/planned/$PD" > /dev/null
+[ "$(api "$ADMIN" GET "/api/entries/$RE" | jget "['planned_id']")" = "None" ] || fail "entry kept"
+ok "removing a recorded plan keeps its entry as an ordinary expense"
+
 echo "All $pass smoke checks passed."

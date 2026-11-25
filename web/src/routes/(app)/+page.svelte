@@ -15,13 +15,15 @@
 	import { formatMoney, thisMonth } from '$lib/format';
 	import { t } from '$lib/i18n/index.svelte';
 	import { currentMe, session } from '$lib/stores.svelte';
-	import type { DueList, Entry, Occurrence, Summary } from '$lib/types';
+	import type { Budget, DueList, Entry, Occurrence, Summary } from '$lib/types';
+	import { LEVEL_TEXT, budgetLevel } from '$lib/plan';
 	import { ui } from '$lib/ui.svelte';
 
 	const me = $derived(currentMe());
 	let summary = $state<Summary | null>(null);
 	let recent = $state<Entry[]>([]);
 	let due = $state<DueList | null>(null);
+	let budgets = $state<Budget[]>([]);
 	let paying = $state<Occurrence | null>(null);
 	let loading = $state(true);
 
@@ -34,12 +36,13 @@
 		void changes.version;
 		let cancelled = false;
 		loading = true;
-		Promise.all([api.summary(month, book), api.entries({ month, book, limit: 8 }), api.billsDue(month)])
-			.then(([s, e, d]) => {
+		Promise.all([api.summary(month, book), api.entries({ month, book, limit: 8 }), api.billsDue(month), api.budgets(month, book)])
+			.then(([s, e, d, b]) => {
 				if (cancelled) return;
 				summary = s;
 				recent = e;
 				due = d;
+				budgets = b.items;
 			})
 			.catch(reportError)
 			.finally(() => {
@@ -54,6 +57,16 @@
 	const change = $derived(summary && summary.prev_expense > 0 ? (summary.expense - summary.prev_expense) / summary.prev_expense : null);
 	const spending = $derived(summary ? summary.by_category.filter((c) => c.kind === 'expense') : []);
 	const people = $derived(summary ? summary.by_person : []);
+	/** Budgets per category in the books being looked at (both books add up under "All"). */
+	const budgetFor = $derived.by(() => {
+		const map = new Map<string, { amount: number; spent: number }>();
+		for (const b of budgets) {
+			if (!b.category_id) continue;
+			const cur = map.get(b.category_id) ?? { amount: 0, spent: 0 };
+			map.set(b.category_id, { amount: cur.amount + b.amount, spent: cur.spent + b.spent });
+		}
+		return map;
+	});
 	const isCurrent = $derived(view.month === thisMonth());
 	/** Unpaid bills of the book being looked at, most urgent first. */
 	const openBills = $derived(
@@ -151,6 +164,12 @@
 											</span>
 											<span class="text-xs text-muted tabular-nums w-9 text-right">{Math.round((row.total / summary.expense) * 100)}%</span>
 										</span>
+										{#if budgetFor.get(row.category_id)}
+											{@const bud = budgetFor.get(row.category_id)!}
+											<span class="block text-xs mt-1 {LEVEL_TEXT[budgetLevel(bud.spent, bud.amount)]}">
+												{t('home.ofBudget', { spent: formatMoney(bud.spent, me.currency), amount: formatMoney(bud.amount, me.currency) })}
+											</span>
+										{/if}
 									</span>
 								</a>
 							</li>

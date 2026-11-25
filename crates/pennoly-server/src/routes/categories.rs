@@ -146,13 +146,15 @@ pub async fn remove(State(state): State<AppState>, _user: CurrentUser, Path(id):
         return Err(AppError::bad("built-in categories can be hidden, not removed"));
     }
     let used: bool = sqlx::query_scalar(
-        "SELECT EXISTS (SELECT 1 FROM entries WHERE category_id = ?1) OR EXISTS (SELECT 1 FROM bills WHERE category_id = ?1)",
+        "SELECT EXISTS (SELECT 1 FROM entries WHERE category_id = ?1)
+             OR EXISTS (SELECT 1 FROM bills WHERE category_id = ?1)
+             OR EXISTS (SELECT 1 FROM planned WHERE category_id = ?1)",
     )
         .bind(&id)
         .fetch_one(&state.db)
         .await?;
     if used {
-        return Err(AppError::Conflict("this category is used by entries or bills; hide it instead".into()));
+        return Err(AppError::Conflict("this category is used by entries, bills or plans; hide it instead".into()));
     }
     sqlx::query("DELETE FROM categories WHERE id = ?").bind(&id).execute(&state.db).await?;
     Ok(Json(json!({ "ok": true })))

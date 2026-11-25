@@ -78,11 +78,11 @@ pub struct BillDto {
     updated_at: DateTime<Utc>,
 }
 
-fn today() -> NaiveDate {
+pub(super) fn today() -> NaiveDate {
     chrono::Local::now().date_naive()
 }
 
-async fn closed_months(state: &AppState, bill_id: &str) -> AppResult<Vec<String>> {
+pub(super) async fn closed_months(state: &AppState, bill_id: &str) -> AppResult<Vec<String>> {
     Ok(sqlx::query_scalar(
         "SELECT bill_month FROM entries WHERE bill_id = ? UNION SELECT month FROM bill_skips WHERE bill_id = ?",
     )
@@ -125,7 +125,7 @@ async fn to_dto(state: &AppState, b: BillRow) -> AppResult<BillDto> {
     })
 }
 
-async fn visible_bills(state: &AppState, user: &CurrentUser) -> AppResult<Vec<BillRow>> {
+pub(super) async fn visible_bills(state: &AppState, user: &CurrentUser) -> AppResult<Vec<BillRow>> {
     Ok(sqlx::query_as(&format!(
         "SELECT {COLS} FROM bills b WHERE b.owner_id IS NULL OR b.owner_id = ? ORDER BY b.due_day, b.name COLLATE NOCASE"
     ))
