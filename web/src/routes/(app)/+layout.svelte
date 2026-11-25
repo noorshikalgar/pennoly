@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { fade, fly } from 'svelte/transition';
+	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { Plus } from '@lucide/svelte';
 	import { untrack } from 'svelte';
@@ -9,8 +10,9 @@
 	import Sidebar from '$lib/components/Sidebar.svelte';
 	import TopBar from '$lib/components/TopBar.svelte';
 	import { t } from '$lib/i18n/index.svelte';
-	import { changes, data, loadShared, refreshAlerts } from '$lib/data.svelte';
-	import { session } from '$lib/stores.svelte';
+	import { changed, changes, data, loadShared, refreshAlerts } from '$lib/data.svelte';
+	import { startOutbox } from '$lib/outbox.svelte';
+	import { session, toast } from '$lib/stores.svelte';
 	import { ui } from '$lib/ui.svelte';
 
 	let { children } = $props();
@@ -23,10 +25,35 @@
 		if (session.me) untrack(() => loadShared().catch(reportError));
 	});
 
+	// Changes made offline: send them once there is a connection.
+	$effect(() => {
+		const id = session.me?.id;
+		if (id)
+			untrack(() =>
+				startOutbox(id, {
+					synced: () => {
+						changed();
+						toast(t('offline.synced'), 'success');
+					},
+					dropped: (op, e) => toast(t('offline.dropped', { what: op.label, why: e.message }), 'error')
+				})
+			);
+	});
+
 	// The bills badge, after every change.
 	$effect(() => {
 		void changes.version;
 		if (session.me) untrack(refreshAlerts);
+	});
+
+	// The app icon's "Add expense" shortcut opens on /?add=expense.
+	$effect(() => {
+		if (data.loaded && page.url.searchParams.get('add') === 'expense') {
+			untrack(() => {
+				ui.entry = { kind: 'expense' };
+				goto('/', { replace: true });
+			});
+		}
 	});
 
 	// "n" adds an expense from anywhere (not while typing).

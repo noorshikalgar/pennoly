@@ -550,6 +550,14 @@ export const en = {
 	'groc.camphor': "Camphor",
 	'groc.flowers': "Flowers",
 
+	'offline.offline': "Offline",
+	'offline.waiting': "{n} to sync",
+	'offline.savedForLater': "No connection. {what} is saved on this device and will be sent when you are back online.",
+	'offline.synced': "Changes made offline are saved",
+	'offline.dropped': "Could not save “{what}”: {why}",
+	'offline.signOutTitle': "Changes not sent yet",
+	'offline.signOutConfirm': "{n} changes made offline have not reached the server. Signing out now throws them away.",
+
 	'errors.generic': 'Something went wrong. Please try again.',
 	'errors.network': 'Cannot reach the server. Check your connection.'
 } as const;

@@ -2,6 +2,7 @@
 	import { Banknote, CreditCard, Landmark, Lock, QrCode, Trash, Users } from '@lucide/svelte';
 	import { untrack } from 'svelte';
 	import { api } from '$lib/api';
+	import { send } from '$lib/outbox.svelte';
 	import { reportError } from '$lib/actions';
 	import { activeCategories, catName, category, changed, data, view } from '$lib/data.svelte';
 	import { amountInputValue, formatMoney, parseAmount, today } from '$lib/format';
@@ -84,7 +85,7 @@
 		saving = true;
 		const id = edit?.id ?? uuid();
 		try {
-			const saved = await api.saveEntry(id, {
+			const body = {
 				kind,
 				book,
 				amount,
@@ -93,7 +94,10 @@
 				note: note.trim() || null,
 				paid_by: book === 'family' ? paidBy : null,
 				method
-			});
+			};
+			const label = `${formatMoney(amount, me.currency)} · ${catName(category(categoryId))}`;
+			// Without a connection it waits on this phone and is sent later.
+			const saved = await send<Entry>('PUT', `/entries/${id}`, body, label);
 			try {
 				localStorage.setItem(`pennoly-last-cat-${kind}`, categoryId);
 			} catch {
@@ -101,8 +105,8 @@
 			}
 			changed();
 			ui.entry = null;
-			const label = `${formatMoney(saved.amount, me.currency)} · ${catName(category(saved.category_id))}`;
-			if (edit) toast(t('entry.updated', { what: label }), 'success');
+			if (!saved) toast(t('offline.savedForLater', { what: label }), 'info');
+			else if (edit) toast(t('entry.updated', { what: label }), 'success');
 			else
 				toast(t('entry.added', { what: label }), 'success', {
 					label: t('common.undo'),
@@ -125,10 +129,10 @@
 		});
 		if (!ok) return;
 		try {
-			await api.deleteEntry(edit.id);
+			const done = await send('DELETE', `/entries/${edit.id}`, undefined, `${t('common.delete')}: ${formatMoney(edit.amount, me.currency)} · ${catName(category(edit.category_id))}`);
 			changed();
 			ui.entry = null;
-			toast(t('entry.deleted'), 'success');
+			toast(done === null ? t('offline.savedForLater', { what: t('entry.deleted') }) : t('entry.deleted'), done === null ? 'info' : 'success');
 		} catch (err) {
 			reportError(err);
 		}

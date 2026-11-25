@@ -40,8 +40,11 @@ export default defineConfig({
 				registerType: 'autoUpdate',
 				injectRegister: 'auto',
 				manifest: {
+					id: '/',
 					name: 'Pennoly',
 					short_name: 'Pennoly',
+					lang: 'en',
+					categories: ['finance', 'lifestyle'],
 					description: 'Your family money notebook',
 					start_url: '/',
 					scope: '/',
@@ -52,14 +55,37 @@ export default defineConfig({
 						{ src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
 						{ src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
 						{ src: '/icons/maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }
+					],
+					// Long-press the app icon.
+					shortcuts: [
+						{ name: 'Add expense', short_name: 'Expense', url: '/?add=expense', icons: [{ src: '/icons/icon-192.png', sizes: '192x192' }] },
+						{ name: 'Shopping lists', short_name: 'Lists', url: '/lists', icons: [{ src: '/icons/icon-192.png', sizes: '192x192' }] }
 					]
 				},
 				kit: { adapterFallback: 'index.html', spa: true },
 				generateSW: {
-					globPatterns: ['client/**/*.{js,css,ico,png,svg,webmanifest,woff,woff2}'],
+					globPatterns: ['client/**/*.{js,css,ico,png,svg,webmanifest,woff2}'],
+					// Latin and Devanagari are what the app shows; other scripts' fonts load if ever needed.
+					globIgnores: ['**/*-{cyrillic,cyrillic-ext,greek,greek-ext,vietnamese}-*'],
 					// There are no prerendered pages in this single-page app.
 					globStrict: false,
-					navigateFallbackDenylist: [/^\/api\//]
+					navigateFallbackDenylist: [/^\/api\//],
+					// Reads from the API: the network first, the last good answer when
+					// there is none, so the app opens and shows recent data offline.
+					// Sign-out (and an ended session) deletes this cache.
+					runtimeCaching: [
+						{
+							urlPattern: ({ url, request, sameOrigin }) =>
+								sameOrigin && request.method === 'GET' && url.pathname.startsWith('/api/') && !url.pathname.startsWith('/api/auth/'),
+							handler: 'NetworkFirst',
+							options: {
+								cacheName: 'pennoly-api',
+								networkTimeoutSeconds: 4,
+								expiration: { maxEntries: 400, maxAgeSeconds: 30 * 24 * 3600 },
+								cacheableResponse: { statuses: [200] }
+							}
+						}
+					]
 				},
 				devOptions: { enabled: false }
 			}
