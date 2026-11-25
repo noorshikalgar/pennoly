@@ -114,9 +114,12 @@ html:lang(mr) body {
 	font-size: 1.03rem;
 }
 
-:focus-visible {
-	outline: 2px solid var(--primary);
-	outline-offset: 2px;
+/* In the base layer so a utility such as outline-none can turn it off. */
+@layer base {
+	:focus-visible {
+		outline: 2px solid var(--primary);
+		outline-offset: 2px;
+	}
 }
 
 ::selection {

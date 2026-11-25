@@ -11,11 +11,11 @@
 	import { catName, changes, data, view } from '$lib/data.svelte';
 	import { formatMoney } from '$lib/format';
 	import { t } from '$lib/i18n/index.svelte';
-	import { session } from '$lib/stores.svelte';
+	import { currentMe, session } from '$lib/stores.svelte';
 	import type { Entry, EntryKind } from '$lib/types';
 	import { ui } from '$lib/ui.svelte';
 
-	const me = $derived(session.me!);
+	const me = $derived(currentMe());
 	let entries = $state<Entry[]>([]);
 	let loading = $state(true);
 	let kind = $state<EntryKind | ''>('');

@@ -12,6 +12,18 @@ export function adoptPreferences(me: Me) {
 	applyTheme(me.theme);
 }
 
+let lastMe: Me | null = null;
+
+/**
+ * The signed-in user, for screens inside the app. After a sign-out (or an
+ * expired session) it keeps returning the last user for the moment it takes
+ * those screens to unmount, so they never read a missing user.
+ */
+export function currentMe(): Me {
+	if (session.me) lastMe = session.me;
+	return lastMe as Me;
+}
+
 // ---- Theme ---------------------------------------------------------------
 
 const media = typeof window !== 'undefined' ? matchMedia('(prefers-color-scheme: dark)') : null;

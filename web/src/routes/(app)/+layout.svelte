@@ -9,7 +9,7 @@
 	import Sidebar from '$lib/components/Sidebar.svelte';
 	import TopBar from '$lib/components/TopBar.svelte';
 	import { t } from '$lib/i18n/index.svelte';
-	import { data, loadShared } from '$lib/data.svelte';
+	import { changes, data, loadShared, refreshAlerts } from '$lib/data.svelte';
 	import { session } from '$lib/stores.svelte';
 	import { ui } from '$lib/ui.svelte';
 
@@ -21,6 +21,12 @@
 	// Categories and members, once per sign-in.
 	$effect(() => {
 		if (session.me) untrack(() => loadShared().catch(reportError));
+	});
+
+	// The bills badge, after every change.
+	$effect(() => {
+		void changes.version;
+		if (session.me) untrack(refreshAlerts);
 	});
 
 	// "n" adds an expense from anywhere (not while typing).

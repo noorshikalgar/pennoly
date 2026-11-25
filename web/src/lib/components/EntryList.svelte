@@ -3,7 +3,7 @@
 	import { catName, category, data, member } from '$lib/data.svelte';
 	import { dayLabel, formatMoney, today } from '$lib/format';
 	import { t } from '$lib/i18n/index.svelte';
-	import { session } from '$lib/stores.svelte';
+	import { currentMe, session } from '$lib/stores.svelte';
 	import type { Entry } from '$lib/types';
 	import { ui } from '$lib/ui.svelte';
 	import Avatar from './Avatar.svelte';
@@ -11,7 +11,7 @@
 
 	let { entries }: { entries: Entry[] } = $props();
 
-	const me = $derived(session.me!);
+	const me = $derived(currentMe());
 	/** Show who paid only when more than one person uses Pennoly. */
 	const many = $derived(data.members.length > 1);
 	const days = $derived.by(() => {

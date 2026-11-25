@@ -7,7 +7,7 @@
 	import { amountInputValue, formatMoney, parseAmount, today } from '$lib/format';
 	import { uuid } from '$lib/id';
 	import { t } from '$lib/i18n/index.svelte';
-	import { session, toast } from '$lib/stores.svelte';
+	import { currentMe, session, toast } from '$lib/stores.svelte';
 	import type { Book, Entry, EntryKind, PayMethod } from '$lib/types';
 	import { confirmDialog, ui } from '$lib/ui.svelte';
 	import Avatar from './Avatar.svelte';
@@ -16,7 +16,7 @@
 
 	let { request }: { request: { kind: EntryKind; edit?: Entry; preset?: Partial<Entry> } } = $props();
 
-	const me = $derived(session.me!);
+	const me = $derived(currentMe());
 	// The form edits a copy of what it was opened with.
 	const start = untrack(() => request);
 	const edit = start.edit;
@@ -36,7 +36,7 @@
 	let categoryId = $state<string | undefined>(base.category_id ?? lastCategory(start.kind));
 	let date = $state(base.date ?? today());
 	let book = $state<Book>(base.book ?? (view.book === 'personal' ? 'personal' : 'family'));
-	let paidBy = $state<string>(base.paid_by ?? untrack(() => session.me!.id));
+	let paidBy = $state<string>(base.paid_by ?? untrack(() => currentMe().id));
 	let method = $state<PayMethod | null>(base.method ?? null);
 	let note = $state(base.note ?? '');
 	let saving = $state(false);

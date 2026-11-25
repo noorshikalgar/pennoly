@@ -2,12 +2,13 @@
 	import { Plus } from '@lucide/svelte';
 	import { page } from '$app/state';
 	import { t } from '$lib/i18n/index.svelte';
+	import { alerts } from '$lib/data.svelte';
 	import { NAV, isActive } from '$lib/nav';
-	import { session } from '$lib/stores.svelte';
+	import { currentMe, session } from '$lib/stores.svelte';
 	import { ui } from '$lib/ui.svelte';
 	import Logo from './Logo.svelte';
 
-	const me = $derived(session.me!);
+	const me = $derived(currentMe());
 	const path = $derived(page.url.pathname);
 	const visible = $derived(NAV.filter((n) => !n.adminOnly || me.role === 'admin'));
 	const main = $derived(visible.filter((n) => !n.secondary));
@@ -24,7 +25,10 @@
 		aria-current={active ? 'page' : undefined}
 	>
 		<item.icon size={19} />
-		{t(item.label)}
+		<span class="flex-1">{t(item.label)}</span>
+		{#if item.badge && alerts[item.badge]}
+			<span class="min-w-5 h-5 px-1.5 rounded-full bg-danger text-white text-xs font-bold grid place-items-center" aria-label={t('nav.needsAttention', { n: alerts[item.badge] })}>{alerts[item.badge]}</span>
+		{/if}
 	</a>
 {/snippet}
 

@@ -2,22 +2,27 @@
 	import { ArrowDownRight, ArrowUpRight, ChevronRight, Plus } from '@lucide/svelte';
 	import { api } from '$lib/api';
 	import { reportError } from '$lib/actions';
+	import { goto } from '$app/navigation';
 	import Avatar from '$lib/components/Avatar.svelte';
+	import BillItem from '$lib/components/BillItem.svelte';
 	import BookTabs from '$lib/components/BookTabs.svelte';
 	import CategoryIcon from '$lib/components/CategoryIcon.svelte';
 	import DayChart from '$lib/components/DayChart.svelte';
 	import EntryList from '$lib/components/EntryList.svelte';
 	import MonthPicker from '$lib/components/MonthPicker.svelte';
+	import PaySheet from '$lib/components/PaySheet.svelte';
 	import { catName, category, changes, data, member, view } from '$lib/data.svelte';
 	import { formatMoney, thisMonth } from '$lib/format';
 	import { t } from '$lib/i18n/index.svelte';
-	import { session } from '$lib/stores.svelte';
-	import type { Entry, Summary } from '$lib/types';
+	import { currentMe, session } from '$lib/stores.svelte';
+	import type { DueList, Entry, Occurrence, Summary } from '$lib/types';
 	import { ui } from '$lib/ui.svelte';
 
-	const me = $derived(session.me!);
+	const me = $derived(currentMe());
 	let summary = $state<Summary | null>(null);
 	let recent = $state<Entry[]>([]);
+	let due = $state<DueList | null>(null);
+	let paying = $state<Occurrence | null>(null);
 	let loading = $state(true);
 
 	const hour = new Date().getHours();
@@ -29,11 +34,12 @@
 		void changes.version;
 		let cancelled = false;
 		loading = true;
-		Promise.all([api.summary(month, book), api.entries({ month, book, limit: 8 })])
-			.then(([s, e]) => {
+		Promise.all([api.summary(month, book), api.entries({ month, book, limit: 8 }), api.billsDue(month)])
+			.then(([s, e, d]) => {
 				if (cancelled) return;
 				summary = s;
 				recent = e;
+				due = d;
 			})
 			.catch(reportError)
 			.finally(() => {
@@ -49,7 +55,35 @@
 	const spending = $derived(summary ? summary.by_category.filter((c) => c.kind === 'expense') : []);
 	const people = $derived(summary ? summary.by_person : []);
 	const isCurrent = $derived(view.month === thisMonth());
+	/** Unpaid bills of the book being looked at, most urgent first. */
+	const openBills = $derived(
+		due
+			? due.items.filter(
+					(i) =>
+						i.status !== 'paid' &&
+						i.status !== 'skipped' &&
+						(view.book === 'all' || i.bill.book === view.book)
+				)
+			: []
+	);
 </script>
+
+{#snippet billsCard()}
+{#if openBills.length}
+	<section class="card overflow-hidden">
+		<div class="flex items-center justify-between px-5 pt-4 pb-2">
+			<h2 class="font-semibold">{t('home.billsToPay')}</h2>
+			<a class="text-sm font-medium text-primary inline-flex items-center gap-0.5 hover:underline" href="/bills">{t('home.seeAll')}<ChevronRight size={16} /></a>
+		</div>
+		<ul class="divide-y divide-border">
+			{#each openBills.slice(0, 4) as item (item.bill.id + item.month)}
+				<li><BillItem {item} onpay={(o) => (paying = o)} onedit={() => goto('/bills')} /></li>
+			{/each}
+		</ul>
+		{#if openBills.length > 4}<p class="text-xs text-muted px-5 py-2.5">{t('home.moreBills', { n: openBills.length - 4 })}</p>{/if}
+	</section>
+{/if}
+{/snippet}
 
 <svelte:head><title>{t('nav.home')} · Pennoly</title></svelte:head>
 
@@ -87,6 +121,7 @@
 	</div>
 
 	{#if !loading && summary && summary.expense === 0 && summary.income === 0}
+		{@render billsCard()}
 		<div class="card p-8 text-center">
 			<h2 class="text-lg font-semibold">{isCurrent ? t('home.emptyTitle') : t('home.emptyPastTitle')}</h2>
 			<p class="text-muted mt-1.5 max-w-sm mx-auto">{t('home.emptyText')}</p>
@@ -125,6 +160,7 @@
 			</section>
 
 			<div class="lg:col-span-2 space-y-4">
+				{@render billsCard()}
 				{#if view.book !== 'personal' && data.members.length > 1 && people.length > 0}
 					<section class="card p-5">
 						<h2 class="font-semibold mb-4">{t('home.whoPaid')}</h2>
@@ -157,3 +193,5 @@
 		</section>
 	{/if}
 </div>
+
+{#if paying}<PaySheet item={paying} onclose={() => (paying = null)} />{/if}

@@ -74,3 +74,17 @@ export const changes = $state({ version: 0 });
 export function changed() {
 	changes.version++;
 }
+
+// ---- what needs attention -----------------------------------------------------
+
+/** Bills overdue, due today or due soon this month (the badge on "Bills"). */
+export const alerts = $state({ bills: 0 });
+
+export async function refreshAlerts() {
+	try {
+		const due = await api.billsDue(thisMonth());
+		alerts.bills = due.items.filter((i) => i.status === 'overdue' || i.status === 'today' || i.status === 'soon').length;
+	} catch {
+		/* the badge is a nicety */
+	}
+}
