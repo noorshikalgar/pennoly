@@ -12,6 +12,12 @@ import type {
 	EntryInput,
 	EntryKind,
 	Forecast,
+	ItemInput,
+	ListItem,
+	ListWithItems,
+	Merchant,
+	ShoppingList,
+	Suggestion,
 	Me,
 	Member,
 	Plan,
@@ -111,7 +117,26 @@ export const api = {
 	recordPlan: (id: string, b: SpendInput) => put<Plan>(`/planned/${id}/record`, b),
 	unrecordPlan: (id: string) => del(`/planned/${id}/record`),
 
-	forecast: (months: number, book: BookFilter) => get<Forecast>(`/forecast?${query({ months, book })}`)
+	forecast: (months: number, book: BookFilter) => get<Forecast>(`/forecast?${query({ months, book })}`),
+
+	merchants: () => get<Merchant[]>('/merchants'),
+	createMerchant: (b: { name: string; phone: string | null; note: string | null }) => post<Merchant>('/merchants', b),
+	updateMerchant: (id: string, b: { name: string; phone: string | null; note: string | null }) => put<Merchant>(`/merchants/${id}`, b),
+	deleteMerchant: (id: string) => del(`/merchants/${id}`),
+
+	lists: () => get<ShoppingList[]>('/lists'),
+	list: (id: string) => get<ListWithItems>(`/lists/${id}`),
+	createList: (b: { name: string; month: string | null; merchant_id: string | null; copy_from?: string | null }) =>
+		post<ListWithItems>('/lists', b),
+	updateList: (id: string, b: { name: string; month: string | null; merchant_id: string | null }) => put<ListWithItems>(`/lists/${id}`, b),
+	deleteList: (id: string) => del(`/lists/${id}`),
+	putItem: (list: string, id: string, b: ItemInput) => put<ListItem>(`/lists/${list}/items/${id}`, b),
+	checkItem: (list: string, id: string, checked: boolean) => put(`/lists/${list}/items/${id}/check`, { checked }),
+	deleteItem: (list: string, id: string) => del(`/lists/${list}/items/${id}`),
+	uncheckAll: (id: string) => post<ListWithItems>(`/lists/${id}/uncheck`),
+	listDone: (id: string, b: SpendInput & { category_id?: string | null }) => put<ListWithItems>(`/lists/${id}/done`, b),
+	listUndone: (id: string) => del(`/lists/${id}/done`),
+	suggestions: () => get<Suggestion[]>('/lists/suggestions')
 };
 
 /** A query string from the defined values of an object. */
