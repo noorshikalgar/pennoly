@@ -1,7 +1,7 @@
 // The app's sections. The sidebar, the mobile drawer and the bottom bar all
 // read this list, so a new section is added in one place.
 
-import { House, Settings, Users } from '@lucide/svelte';
+import { House, ReceiptText, Settings, Users } from '@lucide/svelte';
 import type { Component } from 'svelte';
 import type { MessageKey } from './i18n/index.svelte';
 
@@ -20,6 +20,7 @@ export interface NavItem {
 
 export const NAV: NavItem[] = [
 	{ href: '/', label: 'nav.home', icon: House, bottom: true },
+	{ href: '/entries', label: 'nav.entries', icon: ReceiptText, bottom: true },
 	{ href: '/admin', label: 'nav.members', icon: Users, adminOnly: true, secondary: true },
 	{ href: '/settings', label: 'nav.settings', icon: Settings, secondary: true }
 ];

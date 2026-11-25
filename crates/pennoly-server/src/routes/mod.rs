@@ -8,6 +8,8 @@ use crate::state::AppState;
 
 mod account;
 mod admin;
+mod categories;
+mod entries;
 
 pub fn api() -> Router<AppState> {
     Router::new()
@@ -21,6 +23,11 @@ pub fn api() -> Router<AppState> {
         .route("/admin/users", get(admin::list).post(admin::create))
         .route("/admin/users/{id}", patch(admin::update).delete(admin::remove))
         .route("/admin/settings", patch(admin::update_settings))
+        .route("/categories", get(categories::list).post(categories::create))
+        .route("/categories/{id}", patch(categories::update).delete(categories::remove))
+        .route("/entries", get(entries::list))
+        .route("/entries/{id}", get(entries::get_one).put(entries::put).delete(entries::remove))
+        .route("/summary", get(entries::summary))
         .layer(CompressionLayer::new())
         // Unknown API paths are a JSON 404, never the web app's index.html.
         .fallback(|| async { crate::error::AppError::NotFound })

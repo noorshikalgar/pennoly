@@ -1,4 +1,4 @@
-import type { AdminUser, Me, Member } from './types';
+import type { AdminUser, BookFilter, Category, Entry, EntryInput, EntryKind, Me, Member, Summary } from './types';
 
 export class ApiError extends Error {
 	constructor(
@@ -54,5 +54,25 @@ export const api = {
 		post<AdminUser>('/admin/users', b),
 	adminUpdate: (id: string, b: Record<string, unknown>) => patch<AdminUser>(`/admin/users/${id}`, b),
 	adminDelete: (id: string) => del(`/admin/users/${id}`),
-	adminSettings: (b: { household?: string }) => patch('/admin/settings', b)
+	adminSettings: (b: { household?: string }) => patch('/admin/settings', b),
+
+	categories: () => get<Category[]>('/categories'),
+	createCategory: (b: { kind: EntryKind; name: string; icon: string; color: string }) => post<Category>('/categories', b),
+	updateCategory: (id: string, b: Partial<{ name: string; icon: string; color: string; hidden: boolean }>) =>
+		patch<Category>(`/categories/${id}`, b),
+	deleteCategory: (id: string) => del(`/categories/${id}`),
+
+	entries: (q: { month: string; book?: BookFilter; kind?: EntryKind; category?: string; paid_by?: string; q?: string; limit?: number }) =>
+		get<Entry[]>(`/entries?${query(q)}`),
+	entry: (id: string) => get<Entry>(`/entries/${id}`),
+	saveEntry: (id: string, b: EntryInput) => put<Entry>(`/entries/${id}`, b),
+	deleteEntry: (id: string) => del(`/entries/${id}`),
+	summary: (month: string, book: BookFilter = 'all') => get<Summary>(`/summary?${query({ month, book })}`)
 };
+
+/** A query string from the defined values of an object. */
+export function query(params: Record<string, string | number | undefined | null>): string {
+	const q = new URLSearchParams();
+	for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== null && v !== '') q.set(k, String(v));
+	return q.toString();
+}
