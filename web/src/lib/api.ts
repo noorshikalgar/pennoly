@@ -1,4 +1,24 @@
-import type { AdminUser, Bill, BillInput, BookFilter, DueList, Category, Entry, EntryInput, EntryKind, Me, Member, Summary } from './types';
+import type {
+	AdminUser,
+	Bill,
+	BillInput,
+	Book,
+	BookFilter,
+	Budget,
+	BudgetList,
+	Category,
+	DueList,
+	Entry,
+	EntryInput,
+	EntryKind,
+	Forecast,
+	Me,
+	Member,
+	Plan,
+	PlanInput,
+	SpendInput,
+	Summary
+} from './types';
 
 export class ApiError extends Error {
 	constructor(
@@ -78,7 +98,20 @@ export const api = {
 		put<{ ok: boolean; entry_id: string }>(`/bills/${id}/payments/${month}`, b),
 	unpayBill: (id: string, month: string) => del(`/bills/${id}/payments/${month}`),
 	skipBill: (id: string, month: string) => put(`/bills/${id}/skips/${month}`),
-	unskipBill: (id: string, month: string) => del(`/bills/${id}/skips/${month}`)
+	unskipBill: (id: string, month: string) => del(`/bills/${id}/skips/${month}`),
+
+	budgets: (month: string, book: BookFilter) => get<BudgetList>(`/budgets?${query({ month, book })}`),
+	setBudget: (b: { book: Book; category_id: string | null; amount: number; month: string }) => put<Budget>('/budgets', b),
+	deleteBudget: (id: string) => del(`/budgets/${id}`),
+
+	plans: () => get<Plan[]>('/planned'),
+	createPlan: (b: PlanInput) => post<Plan>('/planned', b),
+	updatePlan: (id: string, b: PlanInput) => put<Plan>(`/planned/${id}`, b),
+	deletePlan: (id: string) => del(`/planned/${id}`),
+	recordPlan: (id: string, b: SpendInput) => put<Plan>(`/planned/${id}/record`, b),
+	unrecordPlan: (id: string) => del(`/planned/${id}/record`),
+
+	forecast: (months: number, book: BookFilter) => get<Forecast>(`/forecast?${query({ months, book })}`)
 };
 
 /** A query string from the defined values of an object. */

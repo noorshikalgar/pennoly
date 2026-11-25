@@ -110,7 +110,7 @@
 	<Modal title={e.id ? t('categories.edit') : t('categories.add')} onclose={() => (editing = null)}>
 		<form id="cat-form" class="space-y-5" onsubmit={save}>
 			<div class="flex items-center gap-3">
-				<CategoryIcon category={{ id: '', key: null, name: e.name, icon: e.icon, color: e.color, kind: e.kind, hidden: false, sort: 0 }} size={48} />
+				<CategoryIcon category={{ icon: e.icon, color: e.color }} size={48} />
 				<div class="flex-1">
 					<label class="label" for="cat-name">{t('categories.name')}</label>
 					<input

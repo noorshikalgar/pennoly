@@ -82,6 +82,12 @@ export function monthLabel(month: string, style: 'long' | 'short' = 'long'): str
 	return new Intl.DateTimeFormat(intl(), { month: style, year: 'numeric' }).format(new Date(y, m - 1, 1));
 }
 
+/** Just the month's name ("Nov"), for lists that show the year apart. */
+export function monthName(month: string, style: 'long' | 'short' = 'short'): string {
+	const [y, m] = month.split('-').map(Number);
+	return new Intl.DateTimeFormat(intl(), { month: style }).format(new Date(y, m - 1, 1));
+}
+
 /** A YYYY-MM-DD date as a local date (no time zone shift). */
 export function localDate(ymd: string): Date {
 	const [y, m, d] = ymd.split('-').map(Number);

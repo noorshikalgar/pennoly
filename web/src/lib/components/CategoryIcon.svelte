@@ -2,7 +2,7 @@
 	import { iconFor } from '$lib/icons';
 	import type { Category } from '$lib/types';
 
-	let { category, size = 40 }: { category: Category | undefined; size?: number } = $props();
+	let { category, size = 40 }: { category: Pick<Category, 'icon' | 'color'> | undefined; size?: number } = $props();
 
 	const Icon = $derived(iconFor(category?.icon ?? 'dots'));
 	const color = $derived(category?.color ?? '#64748b');
