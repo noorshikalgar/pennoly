@@ -40,9 +40,9 @@ export function parseAmount(raw: string): Paise | null {
 	let text = raw.trim();
 	for (let d = 0; d < 10; d++) text = text.replaceAll(DEVANAGARI_DIGITS[d], String(d));
 	text = text.replace(/[₹,\s]/g, '').replace(/^rs\.?/i, '');
-	if (!/^\d{1,10}(\.\d{0,2})?$/.test(text)) return null;
+	if (!/^(\d{1,10}(\.\d{0,2})?|\.\d{1,2})$/.test(text)) return null;
 	const [rupees, fraction = ''] = text.split('.');
-	const paise = Number(rupees) * 100 + Number((fraction + '00').slice(0, 2));
+	const paise = Number(rupees || '0') * 100 + Number((fraction + '00').slice(0, 2));
 	return paise > 0 ? paise : null;
 }
 

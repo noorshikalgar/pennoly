@@ -62,8 +62,8 @@
 		<BookTabs />
 	</div>
 
-	<div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-		<div class="card p-5">
+	<div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+		<div class="card p-5 col-span-2 sm:col-span-1">
 			<div class="text-sm text-muted">{t('home.spent')}</div>
 			<div class="text-3xl font-bold tracking-tight tabular-nums mt-1">{formatMoney(summary?.expense ?? 0, me.currency)}</div>
 			{#if change !== null}
@@ -73,13 +73,13 @@
 				</div>
 			{/if}
 		</div>
-		<div class="card p-5">
+		<div class="card p-4 sm:p-5 min-w-0">
 			<div class="text-sm text-muted">{t('home.income')}</div>
-			<div class="text-3xl font-bold tracking-tight tabular-nums mt-1 text-success">{formatMoney(summary?.income ?? 0, me.currency)}</div>
+			<div class="text-xl sm:text-3xl font-bold tracking-tight tabular-nums mt-1 text-success truncate">{formatMoney(summary?.income ?? 0, me.currency)}</div>
 		</div>
-		<div class="card p-5">
+		<div class="card p-4 sm:p-5 min-w-0">
 			<div class="text-sm text-muted">{t('home.left')}</div>
-			<div class="text-3xl font-bold tracking-tight tabular-nums mt-1 {left < 0 ? 'text-danger' : ''}">{formatMoney(left, me.currency)}</div>
+			<div class="text-xl sm:text-3xl font-bold tracking-tight tabular-nums mt-1 truncate {left < 0 ? 'text-danger' : ''}">{formatMoney(left, me.currency)}</div>
 			{#if summary && summary.income === 0 && summary.expense > 0}
 				<div class="text-xs text-muted mt-2">{t('home.noIncomeHint')}</div>
 			{/if}

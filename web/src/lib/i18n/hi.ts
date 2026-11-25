@@ -113,7 +113,7 @@ export const hi: Record<MessageKey, string> = {
 	'home.recent': "हाल की",
 	'home.seeAll': "सब देखें",
 	'entries.search': "नोट में खोजें",
-	'entries.allKinds': "ख़र्च और आमदनी",
+	'entries.allKinds': "सभी एंट्री",
 	'entries.expenses': "ख़र्च",
 	'entries.income': "आमदनी",
 	'entries.allCategories': "सभी श्रेणियाँ",

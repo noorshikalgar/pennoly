@@ -92,21 +92,23 @@
 			<Search size={17} class="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
 			<input class="input pl-10" type="search" placeholder={t('entries.search')} aria-label={t('entries.search')} bind:value={search} />
 		</div>
-		<select class="input w-auto" bind:value={kind} aria-label={t('entry.kind')}>
+		<div class="grid grid-cols-2 sm:flex gap-2 w-full sm:w-auto">
+		<select class="input sm:w-auto min-w-0" bind:value={kind} aria-label={t('entry.kind')}>
 			<option value="">{t('entries.allKinds')}</option>
 			<option value="expense">{t('entries.expenses')}</option>
 			<option value="income">{t('entries.income')}</option>
 		</select>
-		<select class="input w-auto max-w-[12rem]" bind:value={categoryId} aria-label={t('entry.category')}>
+		<select class="input sm:w-auto sm:max-w-[12rem] min-w-0" bind:value={categoryId} aria-label={t('entry.category')}>
 			<option value="">{t('entries.allCategories')}</option>
 			{#each usableCategories as c (c.id)}<option value={c.id}>{catName(c)}</option>{/each}
 		</select>
 		{#if view.book !== 'personal' && data.members.length > 1}
-			<select class="input w-auto" bind:value={paidBy} aria-label={t('entry.paidBy')}>
+			<select class="input sm:w-auto min-w-0 col-span-2" bind:value={paidBy} aria-label={t('entry.paidBy')}>
 				<option value="">{t('entries.everyone')}</option>
 				{#each data.members as m (m.id)}<option value={m.id}>{m.id === me.id ? t('entry.me') : m.display_name}</option>{/each}
 			</select>
 		{/if}
+		</div>
 	</div>
 
 	<div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">

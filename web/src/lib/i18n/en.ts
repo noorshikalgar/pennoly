@@ -113,7 +113,7 @@ export const en = {
 	'home.recent': "Recent",
 	'home.seeAll': "See all",
 	'entries.search': "Search notes",
-	'entries.allKinds': "Expenses and income",
+	'entries.allKinds': "All types",
 	'entries.expenses': "Expenses",
 	'entries.income': "Income",
 	'entries.allCategories': "All categories",

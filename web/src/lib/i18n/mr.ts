@@ -113,7 +113,7 @@ export const mr: Record<MessageKey, string> = {
 	'home.recent': "अलीकडील",
 	'home.seeAll': "सर्व पहा",
 	'entries.search': "नोंदीत शोधा",
-	'entries.allKinds': "खर्च आणि उत्पन्न",
+	'entries.allKinds': "सर्व नोंदी",
 	'entries.expenses': "खर्च",
 	'entries.income': "उत्पन्न",
 	'entries.allCategories': "सर्व प्रकार",

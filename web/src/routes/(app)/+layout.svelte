@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { fade, fly } from 'svelte/transition';
+	import { page } from '$app/state';
 	import { Plus } from '@lucide/svelte';
 	import { untrack } from 'svelte';
 	import { reportError } from '$lib/actions';
@@ -13,6 +14,9 @@
 	import { ui } from '$lib/ui.svelte';
 
 	let { children } = $props();
+
+	/** The floating add button belongs where entries are shown. */
+	const showFab = $derived(page.url.pathname === '/' || page.url.pathname.startsWith('/entries'));
 
 	// Categories and members, once per sign-in.
 	$effect(() => {
@@ -59,6 +63,7 @@
 		</div>
 	</div>
 
+	{#if showFab}
 	<button
 		class="lg:hidden fixed right-4 z-30 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] size-14 rounded-2xl
 			bg-primary text-on-primary shadow-lg shadow-primary/30 flex items-center justify-center active:scale-95 transition-transform"
@@ -67,6 +72,7 @@
 	>
 		<Plus size={26} strokeWidth={2.4} />
 	</button>
+	{/if}
 	<BottomNav />
 
 	{#if ui.entry}
