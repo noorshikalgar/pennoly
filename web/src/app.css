@@ -183,3 +183,17 @@ html:lang(mr) body {
 @utility card {
 	@apply rounded-2xl bg-surface border border-border shadow-card;
 }
+
+/* Small selectable buttons (filters, options). The selected look uses two
+   classes, so it always wins over the base style whatever the order. */
+@utility chip {
+	@apply inline-flex items-center gap-1.5 h-10 px-3.5 rounded-xl border border-border bg-surface text-sm font-medium
+		whitespace-nowrap transition-colors hover:bg-surface-2;
+}
+@layer utilities {
+	.chip.chip-on {
+		border-color: var(--primary);
+		background: var(--primary-soft);
+		color: var(--primary);
+	}
+}

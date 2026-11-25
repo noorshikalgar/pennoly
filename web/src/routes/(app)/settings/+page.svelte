@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Check, Monitor, Moon, Smartphone, Sun, Sunrise } from '@lucide/svelte';
+	import { Check, ChevronRight, Monitor, Moon, Smartphone, Sun, Sunrise, Tags } from '@lucide/svelte';
 	import { api } from '$lib/api';
 	import { reportError } from '$lib/actions';
 	import Avatar from '$lib/components/Avatar.svelte';
@@ -124,6 +124,15 @@
 			{/each}
 		</div>
 	</section>
+
+	<a href="/settings/categories" class="card p-5 sm:p-6 flex items-center gap-3 hover:bg-surface-2 transition-colors">
+		<Tags size={20} class="text-primary" />
+		<span class="flex-1">
+			<span class="block font-semibold">{t('categories.title')}</span>
+			<span class="block text-sm text-muted">{t('categories.subtitle')}</span>
+		</span>
+		<ChevronRight size={18} class="text-muted" />
+	</a>
 
 	<section class="card p-5 sm:p-6">
 		<h2 class="font-semibold mb-4">{t('settings.security')}</h2>

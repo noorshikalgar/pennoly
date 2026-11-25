@@ -24,7 +24,10 @@
 
 	$effect(() => {
 		const previous = document.activeElement as HTMLElement | null;
-		const first = panel.querySelector<HTMLElement>('[autofocus], input, select, textarea, button:not([data-close])');
+		// An element marked autofocus wins; otherwise the first field or button.
+		const first =
+			panel.querySelector<HTMLElement>('[autofocus]') ??
+			panel.querySelector<HTMLElement>('input, select, textarea, button:not([data-close])');
 		first?.focus();
 		const onKey = (e: KeyboardEvent) => {
 			if (e.key === 'Escape') {

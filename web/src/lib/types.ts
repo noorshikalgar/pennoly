@@ -42,7 +42,10 @@ export type PayMethod = 'cash' | 'upi' | 'card' | 'bank';
 
 export interface Category {
 	id: string;
-	name: string;
+	/** Built-in categories: a key translated by the app (cat.<key>). */
+	key: string | null;
+	/** Custom categories, and built-ins someone renamed. */
+	name: string | null;
 	/** A key of the icon set in lib/icons.ts. */
 	icon: string;
 	color: string;
@@ -67,3 +70,27 @@ export interface Entry {
 	created_at: string;
 	updated_at: string;
 }
+
+/** What the add / edit form sends. */
+export interface EntryInput {
+	kind: EntryKind;
+	book: Book;
+	amount: Paise;
+	category_id: string;
+	date: string;
+	note?: string | null;
+	paid_by?: string | null;
+	method?: PayMethod | null;
+}
+
+export interface Summary {
+	month: string;
+	expense: Paise;
+	income: Paise;
+	prev_expense: Paise;
+	by_category: { category_id: string; kind: EntryKind; total: Paise; count: number }[];
+	by_person: { user_id: string | null; total: Paise }[];
+	by_day: { date: string; total: Paise }[];
+}
+
+export type BookFilter = 'all' | 'family' | 'personal';

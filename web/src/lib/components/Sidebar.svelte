@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Plus } from '@lucide/svelte';
 	import { page } from '$app/state';
 	import { t } from '$lib/i18n/index.svelte';
 	import { NAV, isActive } from '$lib/nav';
@@ -36,6 +37,16 @@
 	{:else}
 		<div class="mb-3"></div>
 	{/if}
+
+	<button
+		class="btn-primary h-11 justify-start px-4 mb-3 mx-1 shadow-sm"
+		onclick={() => {
+			ui.sidebarOpen = false;
+			ui.entry = { kind: 'expense' };
+		}}
+	>
+		<Plus size={19} />{t('entry.addExpense')}
+	</button>
 
 	{#each main as item (item.href)}{@render link(item)}{/each}
 

@@ -1,16 +1,37 @@
 <script lang="ts">
 	import { fade, fly } from 'svelte/transition';
+	import { Plus } from '@lucide/svelte';
+	import { untrack } from 'svelte';
+	import { reportError } from '$lib/actions';
 	import BottomNav from '$lib/components/BottomNav.svelte';
+	import EntrySheet from '$lib/components/EntrySheet.svelte';
 	import Sidebar from '$lib/components/Sidebar.svelte';
 	import TopBar from '$lib/components/TopBar.svelte';
 	import { t } from '$lib/i18n/index.svelte';
+	import { data, loadShared } from '$lib/data.svelte';
 	import { session } from '$lib/stores.svelte';
 	import { ui } from '$lib/ui.svelte';
 
 	let { children } = $props();
+
+	// Categories and members, once per sign-in.
+	$effect(() => {
+		if (session.me) untrack(() => loadShared().catch(reportError));
+	});
+
+	// "n" adds an expense from anywhere (not while typing).
+	function onKey(e: KeyboardEvent) {
+		const el = e.target as HTMLElement;
+		if (e.key !== 'n' || e.ctrlKey || e.metaKey || e.altKey || ui.entry) return;
+		if (el.closest('input, textarea, select, [contenteditable], [role=dialog]')) return;
+		e.preventDefault();
+		ui.entry = { kind: 'expense' };
+	}
 </script>
 
-{#if session.me}
+<svelte:window onkeydown={onKey} />
+
+{#if session.me && data.loaded}
 	<div class="min-h-dvh lg:flex">
 		<aside class="hidden lg:block sticky top-0 h-dvh shrink-0 overflow-y-auto">
 			<Sidebar />
@@ -38,5 +59,17 @@
 		</div>
 	</div>
 
+	<button
+		class="lg:hidden fixed right-4 z-30 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] size-14 rounded-2xl
+			bg-primary text-on-primary shadow-lg shadow-primary/30 flex items-center justify-center active:scale-95 transition-transform"
+		aria-label={t('entry.addExpense')}
+		onclick={() => (ui.entry = { kind: 'expense' })}
+	>
+		<Plus size={26} strokeWidth={2.4} />
+	</button>
 	<BottomNav />
+
+	{#if ui.entry}
+		<EntrySheet request={ui.entry} />
+	{/if}
 {/if}
