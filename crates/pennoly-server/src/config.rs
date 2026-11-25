@@ -15,6 +15,12 @@ pub struct Config {
     pub web_dir: Option<PathBuf>,
     /// Mark cookies `Secure`. Turn on when Pennoly is served over HTTPS.
     pub secure_cookies: bool,
+    /// Where snapshots go (default: `<data>/backups`).
+    pub backup_dir: PathBuf,
+    /// Hours between automatic snapshots; 0 turns them off. Default 24.
+    pub backup_hours: u32,
+    /// How many snapshots to keep. Default 14.
+    pub backup_keep: usize,
 }
 
 fn var(name: &str) -> Option<String> {
@@ -33,6 +39,15 @@ impl Config {
         }
         let web_dir = var("PENNOLY_WEB_DIR").map(PathBuf::from);
         let secure_cookies = var("PENNOLY_SECURE_COOKIES").is_some_and(|v| matches!(v.as_str(), "1" | "true" | "yes"));
-        Ok(Config { data_dir, bind, web_dir, secure_cookies })
+        let backup_dir = var("PENNOLY_BACKUP_DIR").map(PathBuf::from).unwrap_or_else(|| data_dir.join("backups"));
+        let backup_hours = match var("PENNOLY_BACKUP_HOURS") {
+            Some(h) => h.parse().context("PENNOLY_BACKUP_HOURS must be a whole number of hours (0 turns backups off)")?,
+            None => 24,
+        };
+        let backup_keep = match var("PENNOLY_BACKUP_KEEP") {
+            Some(k) => k.parse::<usize>().ok().filter(|k| *k >= 1).context("PENNOLY_BACKUP_KEEP must be 1 or more")?,
+            None => 14,
+        };
+        Ok(Config { data_dir, bind, web_dir, secure_cookies, backup_dir, backup_hours, backup_keep })
     }
 }

@@ -16,6 +16,7 @@ mod forecast;
 mod lists;
 mod merchants;
 mod planned;
+mod reports;
 
 pub fn api() -> Router<AppState> {
     Router::new()
@@ -29,6 +30,8 @@ pub fn api() -> Router<AppState> {
         .route("/admin/users", get(admin::list).post(admin::create))
         .route("/admin/users/{id}", patch(admin::update).delete(admin::remove))
         .route("/admin/settings", patch(admin::update_settings))
+        .route("/admin/backups", get(admin::backups).post(admin::backup_now))
+        .route("/admin/backups/{name}", get(admin::backup_download))
         .route("/categories", get(categories::list).post(categories::create))
         .route("/categories/{id}", patch(categories::update).delete(categories::remove))
         .route("/entries", get(entries::list))
@@ -45,6 +48,8 @@ pub fn api() -> Router<AppState> {
         .route("/planned/{id}", put(planned::update).delete(planned::remove))
         .route("/planned/{id}/record", put(planned::record).delete(planned::unrecord))
         .route("/forecast", get(forecast::forecast))
+        .route("/reports/year", get(reports::year))
+        .route("/export/entries.csv", get(reports::entries_csv))
         .route("/merchants", get(merchants::list).post(merchants::create))
         .route("/merchants/{id}", put(merchants::update).delete(merchants::remove))
         .route("/lists", get(lists::list).post(lists::create))
