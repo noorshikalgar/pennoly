@@ -1,0 +1,12 @@
+[package]
+name = "pennoly-core"
+description = "Pennoly domain logic: money, months, recurring schedules"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+chrono.workspace = true
+serde.workspace = true
+thiserror.workspace = true
