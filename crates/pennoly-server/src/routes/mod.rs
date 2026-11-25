@@ -1,13 +1,14 @@
 //! The HTTP API, mounted under `/api`.
 
 use axum::Router;
-use axum::routing::{get, patch, post};
+use axum::routing::{get, patch, post, put};
 use tower_http::compression::CompressionLayer;
 
 use crate::state::AppState;
 
 mod account;
 mod admin;
+mod bills;
 mod categories;
 mod entries;
 
@@ -28,6 +29,11 @@ pub fn api() -> Router<AppState> {
         .route("/entries", get(entries::list))
         .route("/entries/{id}", get(entries::get_one).put(entries::put).delete(entries::remove))
         .route("/summary", get(entries::summary))
+        .route("/bills", get(bills::list).post(bills::create))
+        .route("/bills/due", get(bills::due))
+        .route("/bills/{id}", get(bills::get_one).put(bills::update).delete(bills::remove))
+        .route("/bills/{id}/payments/{month}", put(bills::pay).delete(bills::unpay))
+        .route("/bills/{id}/skips/{month}", put(bills::skip).delete(bills::unskip))
         .layer(CompressionLayer::new())
         // Unknown API paths are a JSON 404, never the web app's index.html.
         .fallback(|| async { crate::error::AppError::NotFound })

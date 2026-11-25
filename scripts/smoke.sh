@@ -206,4 +206,106 @@ SUM=$(api "$ADMIN" GET "/api/summary?month=$MONTH")
 echo "$SUM" | python -c "import sys,json; assert json.load(sys.stdin)['by_person'][0]['user_id'] is None" || fail "payer cleared"
 ok "removing a member keeps the family's entries (payer cleared) and drops their personal book"
 
+# --- bills ------------------------------------------------------------------------
+m_add() { python -c "import sys; y,m=map(int,sys.argv[1].split('-')); i=y*12+m-1+int(sys.argv[2]); print(f'{i//12:04d}-{i%12+1:02d}')" "$1" "$2"; }
+M1=$(m_add "$MONTH" -1); M2=$(m_add "$MONTH" -2); MN=$(m_add "$MONTH" 1)
+RENTC=$(cat_id rent); EDU=$(cat_id education)
+bill() { printf '{"name":"%s","book":"%s","category_id":"%s","amount":%s,"every_months":%s,"due_day":%s,"start_month":"%s"%s}' "$@"; }
+ELB=$(api "$ADMIN" POST /api/bills "$(bill "  Electricity  (MSEB) " family "$ELEC" 180000 1 28 "$M2" ',"variable":true,"remind_days":30,"note":"Consumer no. 123456"')")
+EB=$(echo "$ELB" | jget "['id']")
+[ "$(echo "$ELB" | jget "['name']")" = "Electricity (MSEB)" ] && [ "$(echo "$ELB" | jget "['variable']")" = "True" ] || fail "bill created"
+ok "a variable monthly bill is added (name tidied)"
+RB=$(api "$ADMIN" POST /api/bills "$(bill Rent family "$RENTC" 1500000 1 1 "$MONTH")" | jget "['id']")
+QB=$(api "$ADMIN" POST /api/bills "$(bill "School fees" family "$EDU" 2500000 3 10 "$MN")")
+[ "$(echo "$QB" | jget "['next_due']")" = "$MN-10" ] || fail "quarterly next due: $QB"
+QB=$(echo "$QB" | jget "['id']")
+ok "a quarterly bill starting next month is next due on the 10th of next month"
+
+expect 400 "a bill must repeat every 1 to 12 months" "$ADMIN" POST /api/bills "$(bill X family "$ELEC" 100 0 5 "$MONTH")"
+expect 400 "the due day must be 1 to 31" "$ADMIN" POST /api/bills "$(bill X family "$ELEC" 100 1 32 "$MONTH")"
+expect 400 "a bill cannot end before it starts" "$ADMIN" POST /api/bills "$(bill X family "$ELEC" 100 1 5 "$MONTH" ",\"end_month\":\"$M1\"")"
+expect 400 "a bill needs an expense category" "$ADMIN" POST /api/bills "$(bill X family "$SAL" 100 1 5 "$MONTH")"
+expect 400 "reminders are 0 to 30 days" "$ADMIN" POST /api/bills "$(bill X family "$ELEC" 100 1 5 "$MONTH" ',"remind_days":45')"
+expect 400 "bad start month" "$ADMIN" POST /api/bills "$(bill X family "$ELEC" 100 1 5 "2026-13")"
+expect 400 "zero amount" "$ADMIN" POST /api/bills "$(bill X family "$ELEC" 0 1 5 "$MONTH")"
+
+DUE=$(api "$ADMIN" GET "/api/bills/due?month=$MONTH")
+echo "$DUE" | python -c "
+import sys,json
+d=json.load(sys.stdin)
+st={(i['bill']['name'],i['month']):i['status'] for i in d['items']}
+assert st[('Electricity (MSEB)','$M1')]=='overdue' and st[('Electricity (MSEB)','$M2')]=='overdue', st
+assert st[('Electricity (MSEB)','$MONTH')] in ('soon','today','overdue'), st
+assert st[('Rent','$MONTH')] in ('today','overdue'), st
+assert not any(n=='School fees' for n,_ in st), st
+assert d['due_total']==180000*3+1500000, d['due_total']
+assert d['items'][0]['status']=='overdue'
+" || fail "due list: $DUE"
+ok "this month's bills, plus unpaid ones from earlier months shown as overdue, add up"
+
+PAY=$(api "$ADMIN" PUT "/api/bills/$EB/payments/$M1" "{\"amount\":210050,\"date\":\"$TODAY\",\"method\":\"upi\"}")
+PE=$(echo "$PAY" | jget "['entry_id']")
+P=$(api "$ADMIN" GET "/api/entries/$PE")
+[ "$(echo "$P" | jget "['category_id']")" = "$ELEC" ] && [ "$(echo "$P" | jget "['bill_month']")" = "$M1" ] \
+  && [ "$(echo "$P" | jget "['note']")" = "Electricity (MSEB)" ] && [ "$(echo "$P" | jget "['book']")" = "family" ] || fail "payment entry: $P"
+ok "paying a bill records the real amount as an expense linked to the bill"
+api "$ADMIN" PUT "/api/bills/$EB/payments/$M1" '{"amount":199900}' > /dev/null
+[ "$(api "$ADMIN" GET "/api/entries/$PE" | jget "['amount']")" = "199900" ] || fail "payment corrected"
+[ "$(api "$ADMIN" GET "/api/entries?month=$MONTH&category=$ELEC" | python -c "import sys,json; print(sum(1 for e in json.load(sys.stdin) if e['bill_month']=='$M1'))")" = "1" ] || fail "paid once"
+ok "paying the same month again corrects the payment, never doubles it"
+expect 400 "a month the bill is not due in cannot be paid" "$ADMIN" PUT "/api/bills/$QB/payments/$MONTH" '{"amount":100}'
+expect 409 "a paid month cannot be skipped" "$ADMIN" PUT "/api/bills/$EB/skips/$M1"
+api "$ADMIN" PUT "/api/bills/$EB/skips/$M2" > /dev/null
+DUE=$(api "$ADMIN" GET "/api/bills/due?month=$MONTH")
+echo "$DUE" | python -c "
+import sys,json
+d=json.load(sys.stdin)
+ms=[i['month'] for i in d['items'] if i['bill']['name'].startswith('Electricity')]
+assert ms==['$MONTH'] or sorted(ms)==['$MONTH'], ms
+assert d['due_total']==180000+1500000, d['due_total']
+" || fail "after pay and skip: $DUE"
+ok "paid and skipped months leave the overdue list"
+api "$ADMIN" DELETE "/api/bills/$EB/skips/$M2" > /dev/null
+api "$ADMIN" DELETE "/api/bills/$EB/payments/$M1" > /dev/null
+expect 404 "the payment entry is gone after taking it back" "$ADMIN" GET "/api/entries/$PE"
+[ "$(api "$ADMIN" GET "/api/bills/due?month=$MONTH" | jget "['due_total']")" = "$((180000*3+1500000))" ] || fail "undo"
+ok "unskipping and taking back a payment make them due again"
+DUEN=$(api "$ADMIN" GET "/api/bills/due?month=$MN")
+echo "$DUEN" | python -c "
+import sys,json
+d=json.load(sys.stdin)
+st={i['bill']['name']:i['status'] for i in d['items']}
+assert st=={'Electricity (MSEB)':'upcoming','Rent':'upcoming','School fees':'upcoming'} or all(v in ('upcoming','soon') for v in st.values()), st
+assert len(st)==3, st
+" || fail "next month: $DUEN"
+ok "next month shows electricity, rent and the first school fees"
+
+# Privacy of personal bills.
+MEERA=$(api "$ADMIN" POST /api/admin/users '{"username":"meera","display_name":"Meera","password":"meerapass1"}' | jget "['id']")
+MJ="$WORK/meera.jar"
+api "$MJ" POST /api/auth/login '{"username":"meera","password":"meerapass1"}' > /dev/null
+MB=$(api "$MJ" POST /api/bills "$(bill "Gym" personal "$(cat_id personal)" 150000 1 5 "$MONTH")" | jget "['id']")
+api "$ADMIN" GET /api/bills | grep -q '"Gym"' && fail "personal bill listed for someone else"
+expect 404 "someone else's personal bill cannot be read" "$ADMIN" GET "/api/bills/$MB"
+expect 404 "someone else's personal bill cannot be paid" "$ADMIN" PUT "/api/bills/$MB/payments/$MONTH" '{"amount":100}'
+expect 404 "someone else's personal bill cannot be deleted" "$ADMIN" DELETE "/api/bills/$MB"
+api "$ADMIN" GET "/api/bills/due?month=$MONTH" | grep -q '"Gym"' && fail "personal bill in someone else's due list"
+ok "a personal bill is only its owner's"
+[ "$(api "$MJ" GET "/api/bills/due?month=$MONTH" | python -c "import sys,json; print(sum(i['bill']['name']=='Gym' for i in json.load(sys.stdin)['items']))")" = "1" ] || fail "owner sees it"
+expect 200 "a member can pay a family bill" "$MJ" PUT "/api/bills/$RB/payments/$MONTH" "{\"amount\":1500000,\"paid_by\":\"$ASHA\"}"
+[ "$(api "$ADMIN" GET "/api/bills/due?month=$MONTH" | python -c "import sys,json; print([i['status'] for i in json.load(sys.stdin)['items'] if i['bill']['name']=='Rent'][0])")" = "paid" ] || fail "rent paid"
+ok "the payment shows as paid for everyone"
+
+# Categories in use, and removing a bill.
+VAN=$(api "$ADMIN" POST /api/categories '{"kind":"expense","name":"School van","icon":"bus","color":"#f97316"}' | jget "['id']")
+VB=$(api "$ADMIN" POST /api/bills "$(bill Van family "$VAN" 120000 1 7 "$MONTH")" | jget "['id']")
+expect 409 "a category used by a bill cannot be removed" "$ADMIN" DELETE "/api/categories/$VAN"
+RENT_ENTRY=$(api "$ADMIN" GET "/api/entries?month=$MONTH&category=$RENTC" | jget "[0]['id']")
+api "$ADMIN" DELETE "/api/bills/$RB" > /dev/null
+R=$(api "$ADMIN" GET "/api/entries/$RENT_ENTRY")
+[ "$(echo "$R" | jget "['amount']")" = "1500000" ] && [ "$(echo "$R" | jget "['bill_id']")" = "None" ] || fail "payment kept: $R"
+ok "removing a bill keeps its payments as ordinary expenses"
+api "$ADMIN" DELETE "/api/bills/$VB" > /dev/null
+expect 200 "once no bill uses it, the category can be removed" "$ADMIN" DELETE "/api/categories/$VAN"
+
 echo "All $pass smoke checks passed."

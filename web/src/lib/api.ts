@@ -1,4 +1,4 @@
-import type { AdminUser, BookFilter, Category, Entry, EntryInput, EntryKind, Me, Member, Summary } from './types';
+import type { AdminUser, Bill, BillInput, BookFilter, DueList, Category, Entry, EntryInput, EntryKind, Me, Member, Summary } from './types';
 
 export class ApiError extends Error {
 	constructor(
@@ -67,7 +67,18 @@ export const api = {
 	entry: (id: string) => get<Entry>(`/entries/${id}`),
 	saveEntry: (id: string, b: EntryInput) => put<Entry>(`/entries/${id}`, b),
 	deleteEntry: (id: string) => del(`/entries/${id}`),
-	summary: (month: string, book: BookFilter = 'all') => get<Summary>(`/summary?${query({ month, book })}`)
+	summary: (month: string, book: BookFilter = 'all') => get<Summary>(`/summary?${query({ month, book })}`),
+
+	bills: () => get<Bill[]>('/bills'),
+	billsDue: (month: string) => get<DueList>(`/bills/due?${query({ month })}`),
+	createBill: (b: BillInput) => post<Bill>('/bills', b),
+	updateBill: (id: string, b: BillInput) => put<Bill>(`/bills/${id}`, b),
+	deleteBill: (id: string) => del(`/bills/${id}`),
+	payBill: (id: string, month: string, b: { amount: number; date?: string; method?: string | null; paid_by?: string | null; note?: string | null; entry_id?: string }) =>
+		put<{ ok: boolean; entry_id: string }>(`/bills/${id}/payments/${month}`, b),
+	unpayBill: (id: string, month: string) => del(`/bills/${id}/payments/${month}`),
+	skipBill: (id: string, month: string) => put(`/bills/${id}/skips/${month}`),
+	unskipBill: (id: string, month: string) => del(`/bills/${id}/skips/${month}`)
 };
 
 /** A query string from the defined values of an object. */

@@ -93,8 +93,11 @@ export function dayLabel(ymd: string): string {
 	return new Intl.DateTimeFormat(intl(), { weekday: 'short', day: 'numeric', month: 'short' }).format(localDate(ymd));
 }
 
+/** "10 Nov", or "10 Nov 2025" for a date in another year. */
 export function formatDate(iso: string): string {
-	return new Intl.DateTimeFormat(intl(), { dateStyle: 'medium' }).format(new Date(iso.length === 10 ? localDate(iso) : iso));
+	const date = iso.length === 10 ? localDate(iso) : new Date(iso);
+	const sameYear = date.getFullYear() === new Date().getFullYear();
+	return new Intl.DateTimeFormat(intl(), { day: 'numeric', month: 'short', year: sameYear ? undefined : 'numeric' }).format(date);
 }
 
 export function formatDateTime(iso: string): string {

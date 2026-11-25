@@ -32,10 +32,12 @@ pub struct EntryRow {
     created_by: Option<String>,
     created_at: i64,
     updated_at: i64,
+    bill_id: Option<String>,
+    bill_month: Option<String>,
 }
 
 pub const ENTRY_COLS: &str =
-    "e.id, e.kind, e.owner_id, e.amount, e.category_id, e.date, e.note, e.paid_by, e.method, e.created_by, e.created_at, e.updated_at";
+    "e.id, e.kind, e.owner_id, e.amount, e.category_id, e.date, e.note, e.paid_by, e.method, e.created_by, e.created_at, e.updated_at, e.bill_id, e.bill_month";
 
 #[derive(Serialize)]
 pub struct EntryDto {
@@ -51,6 +53,9 @@ pub struct EntryDto {
     created_by: Option<String>,
     created_at: DateTime<Utc>,
     updated_at: DateTime<Utc>,
+    /// Set when the entry is the payment of a bill.
+    bill_id: Option<String>,
+    bill_month: Option<String>,
 }
 
 impl From<EntryRow> for EntryDto {
@@ -68,6 +73,8 @@ impl From<EntryRow> for EntryDto {
             created_by: r.created_by,
             created_at: iso(r.created_at),
             updated_at: iso(r.updated_at),
+            bill_id: r.bill_id,
+            bill_month: r.bill_month,
         }
     }
 }

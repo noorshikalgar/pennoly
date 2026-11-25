@@ -69,6 +69,9 @@ export interface Entry {
 	created_by: string | null;
 	created_at: string;
 	updated_at: string;
+	/** Set when this entry paid a bill. */
+	bill_id: string | null;
+	bill_month: string | null;
 }
 
 /** What the add / edit form sends. */
@@ -94,3 +97,46 @@ export interface Summary {
 }
 
 export type BookFilter = 'all' | 'family' | 'personal';
+
+export interface Bill {
+	id: string;
+	name: string;
+	book: Book;
+	category_id: string;
+	amount: Paise;
+	/** The amount changes every time (electricity, water). */
+	variable: boolean;
+	every_months: number;
+	due_day: number;
+	start_month: string;
+	end_month: string | null;
+	paid_by: string | null;
+	method: PayMethod | null;
+	note: string | null;
+	remind_days: number;
+	active: boolean;
+	next_due: string | null;
+	created_at: string;
+	updated_at: string;
+}
+
+export type BillInput = Omit<Bill, 'id' | 'next_due' | 'created_at' | 'updated_at'>;
+
+export type BillStatus = 'paid' | 'skipped' | 'overdue' | 'today' | 'soon' | 'upcoming';
+
+export interface Occurrence {
+	bill: Bill;
+	month: string;
+	due_date: string;
+	status: BillStatus;
+	entry_id: string | null;
+	paid_amount: Paise | null;
+	paid_on: string | null;
+}
+
+export interface DueList {
+	month: string;
+	items: Occurrence[];
+	due_total: Paise;
+	paid_total: Paise;
+}

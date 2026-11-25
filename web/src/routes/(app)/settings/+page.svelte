@@ -4,10 +4,10 @@
 	import { reportError } from '$lib/actions';
 	import Avatar from '$lib/components/Avatar.svelte';
 	import { LANGUAGES, setLocale, t } from '$lib/i18n/index.svelte';
-	import { applyTheme, session, theme, toast } from '$lib/stores.svelte';
+	import { applyTheme, currentMe, session, theme, toast } from '$lib/stores.svelte';
 	import type { Locale, ThemeChoice } from '$lib/types';
 
-	const me = $derived(session.me!);
+	const me = $derived(currentMe());
 	let name = $state(session.me?.display_name ?? '');
 	let current = $state('');
 	let next = $state('');
