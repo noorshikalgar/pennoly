@@ -6,13 +6,13 @@ will cost, and plan the month's groceries together, then send the list to your
 kirana on WhatsApp. In English, हिंदी and मराठी. Works offline, installs on any
 phone, and keeps everything in one file on your own computer.
 
-![Pennoly's home screen: the month's spending, where it went against budgets, and who paid](docs/screenshots/home.png)
+![Pennoly's home screen: the month's spending, where it went against budgets, and who paid](site/img/en/home.png)
 
 <p>
-  <img src="docs/screenshots/phone-list.png" width="24%" alt="A shared grocery list on a phone, grouped by store section">
-  <img src="docs/screenshots/phone-send.png" width="24%" alt="Sending the list to the shop on WhatsApp">
-  <img src="docs/screenshots/phone-add.png" width="24%" alt="Adding an expense: amount, category, done">
-  <img src="docs/screenshots/phone-home.png" width="24%" alt="The month at a glance on a phone">
+  <img src="site/img/en/phone-list.png" width="24%" alt="A shared grocery list on a phone, grouped by store section">
+  <img src="site/img/en/phone-send.png" width="24%" alt="Sending the list to the shop on WhatsApp">
+  <img src="site/img/en/phone-add.png" width="24%" alt="Adding an expense: amount, category, done">
+  <img src="site/img/en/phone-home.png" width="24%" alt="The month at a glance on a phone">
 </p>
 
 ## What it does
@@ -48,13 +48,56 @@ phone, and keeps everything in one file on your own computer.
 
 | | |
 |---|---|
-| ![Plan: coming months, budgets and planned expenses](docs/screenshots/plan.png) | ![Bills for this month](docs/screenshots/bills.png) |
-| ![Reports: the year month by month](docs/screenshots/reports.png) | ![A shopping list on a computer](docs/screenshots/list.png) |
+| ![Plan: coming months, budgets and planned expenses](site/img/en/plan.png) | ![Bills for this month](site/img/en/bills.png) |
+| ![Reports: the year month by month](site/img/en/reports.png) | ![A shopping list on a computer](site/img/en/list.png) |
+
+## On your phone
+
+Pennoly is a web app that installs like a normal app (a PWA): its own icon,
+full screen, and it keeps working without a connection.
+
+| Phone | How to install |
+|---|---|
+| **Android** (Chrome, Edge, Samsung Internet) | Open Pennoly, then tap **Install** on the welcome tour or in Settings (or browser menu ⋮ → **Install app**). |
+| **iPhone / iPad** (Safari) | Tap **Share** ⎋, then **Add to Home Screen**. |
+| **Computer** (Chrome, Edge) | The install icon in the address bar, or Settings → **Install**. |
+
+Long-press the icon for shortcuts: **Add expense** and **Lists**. Phones install
+web apps only from a secure address, so use HTTPS (or Tailscale) as described
+below; on plain HTTP inside your home it works in the browser.
+
+What works offline: opening the app and recent data; adding expenses, paying
+bills and changing shopping lists (sent automatically when you are back online;
+a "to sync" badge shows what is waiting).
+
+## First steps
+
+1. **Pick your language.** The very first screen asks: English, हिंदी or मराठी.
+2. **Create the admin account** (and your family's name).
+3. A **welcome tour** explains the two books, adding an expense, bills, lists
+   and installing. Every new member gets the same tour on first sign-in, in
+   their own language (chosen when the admin adds them, and changeable as the
+   tour's first step).
+4. A **getting-started checklist** on Home walks the admin through adding the
+   family, bills, a first expense, a budget, a grocery list and installing on
+   the phone; each step ticks itself when done.
 
 ## Install
 
 Pennoly is one small Docker image (about 140 MB) and one SQLite file. A
 Raspberry Pi is plenty.
+
+### Portainer (ready-made image)
+
+A multi-arch image (amd64 and arm64) is published as
+`ghcr.io/noorshikalgar/pennoly`.
+
+1. **Stacks → Add stack → Web editor**, and paste
+   [`deploy/portainer-stack.yml`](deploy/portainer-stack.yml).
+2. Optionally set `TZ`, `PENNOLY_PORT` or the backup variables.
+3. **Deploy**, open `http://<server-ip>:8787` and create the first account.
+
+To update: **Stacks → pennoly → Pull and redeploy**.
 
 ### Docker Compose
 
@@ -65,12 +108,6 @@ docker compose -f deploy/docker-compose.yml up -d --build
 
 Open `http://<server-ip>:8787` and create the first account; it becomes the
 admin. Add the rest of the family under **Family members**.
-
-### Portainer
-
-Build the image once on the server (`docker build -f deploy/Dockerfile -t pennoly:latest .`),
-then **Stacks → Add stack → Web editor** and paste
-[`deploy/portainer-stack.yml`](deploy/portainer-stack.yml).
 
 ### Without Docker
 
@@ -111,9 +148,34 @@ Every backup is a complete, consistent copy of the database
 runs. Admins see them under **Family members → Backups**, can take one now and
 download any of them. Keep a copy somewhere other than the server too.
 
-To restore: stop Pennoly, put the backup in the data folder as `pennoly.db`
-(move the old `pennoly.db-wal` and `pennoly.db-shm` away if they are there), and
-start it again.
+### Restoring
+
+1. Stop Pennoly (`docker compose stop`, or **Stop** the stack in Portainer).
+2. In the data folder (the `pennoly-data` volume), move `pennoly.db`,
+   `pennoly.db-wal` and `pennoly.db-shm` aside, and copy the backup in as `pennoly.db`.
+3. Start Pennoly again. Everyone signs in with their passwords as before.
+
+### Proof that backups restore
+
+`scripts/restore-drill.sh` does a real restore without touching the running
+server: it takes a backup, starts a **second** Pennoly from it on another port,
+signs in to both and compares the family, the year's money, bills, plans and
+lists:
+
+```text
+$ scripts/restore-drill.sh http://my-server:8787 asha '••••••••'
+== 1. Take a backup of http://my-server:8787 and download it
+   pennoly-20261126-072046.db, 184320 bytes
+== 2. Start a second Pennoly from that file, on port 8799
+== 3. Sign in to the copy with the same password and compare
+   members ['asha', 'rohan']
+   this year 1543800 25267000
+   bills ['Airtel fibre', 'Electricity (MSEB)', 'Rent', ...]
+
+RESTORE OK: the backup holds the same family, money, bills, plans and lists.
+```
+
+Run it now and then; a backup you have never restored is only a hope.
 
 ## Privacy and security
 
@@ -126,14 +188,40 @@ start it again.
   someone else's data, admin rights, injection, oversized input, path tricks,
   headers); it finds no holes in this version.
 
-Found a problem? Please open an issue, or for anything security-related,
-write to the maintainer privately first.
+More detail: the [threat model](docs/THREAT-MODEL.md) (what is protected, from
+whom, and what is not), and [every security check explained](docs/SECURITY-CHECKS.md).
+
+**Found a security problem?** Please report it privately, never in a public
+issue: see [SECURITY.md](SECURITY.md) (GitHub private vulnerability reporting,
+a reply within 3 days).
+
+## How Pennoly compares
+
+Pennoly is for one family that wants its money in one simple, private place.
+Other good tools are made for other jobs:
+
+| | Pennoly | Firefly III | Actual Budget | Splitwise | A notebook or spreadsheet |
+|---|---|---|---|---|---|
+| Runs on your own computer | ✅ | ✅ | ✅ | ❌ cloud | ✅ |
+| Made for a family: shared book + private books | ✅ | separate users | one shared budget | groups of friends | ❌ |
+| Seconds to note an expense | ✅ | many fields | ✅ | ✅ | ✅ |
+| Recurring bills with due dates | ✅ | ✅ | scheduled | repeating expenses | by hand |
+| Plan and forecast coming months | ✅ | ✅ | budgeting | ❌ | by hand |
+| Shared grocery list, sent to the shop on WhatsApp | ✅ | ❌ | ❌ | ❌ | ❌ |
+| Works offline on a phone, installs as an app | ✅ | ❌ | ✅ | app | paper ✅ |
+| Bank imports and accounts | ❌ | ✅ | ✅ | ❌ | ❌ |
+
+Choose **Firefly III** or **Actual Budget** if you want full personal finance:
+bank imports, accounts and envelope or double-entry budgeting. Choose
+**Splitwise** to split costs among friends. Choose **Pennoly** when the whole
+family should use it, in English, हिंदी or मराठी, including those who would
+never open a finance app.
 
 ## Developing
 
 See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md). In short: Rust (Axum, SQLx,
 SQLite) for the server, SvelteKit with Svelte 5 and Tailwind for the app,
-`cargo test`, `pnpm --dir web test`, `scripts/smoke.sh` (179 end-to-end checks)
+`cargo test`, `pnpm --dir web test`, `scripts/smoke.sh` (182 end-to-end checks)
 and `scripts/pentest.sh`. [docs/PLAN.md](docs/PLAN.md) describes the product.
 
 Translations live in `web/src/lib/i18n/`; English (`en.ts`) is the source,
