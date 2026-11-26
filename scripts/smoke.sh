@@ -50,6 +50,8 @@ ME=$(api "$ADMIN" POST /api/setup '{"username":"Asha","display_name":"Asha Kulka
 [ "$(echo "$ME" | jget "['role']")" = "admin" ] && [ "$(echo "$ME" | jget "['username']")" = "asha" ] || fail "setup creates the admin"
 [ "$(echo "$ME" | jget "['household']")" = "The Kulkarnis" ] && [ "$(echo "$ME" | jget "['locale']")" = "mr" ] || fail "household and language"
 [ "$(echo "$ME" | jget "['currency']")" = "INR" ] || fail "currency defaults to INR"
+[ "$(echo "$ME" | jget "['tour_seen']")" = "False" ] && [ "$(echo "$ME" | jget "['checklist_hidden']")" = "False" ] || fail "a new admin gets the tour and the checklist"
+ok "a new admin is shown the welcome tour and the getting-started checklist"
 ok "setup creates the admin with family name, language and currency"
 expect 409 "a second setup is refused" "$ANON" POST /api/setup '{"username":"evil","display_name":"Evil","password":"longenough1"}'
 [ "$(curl -sf "$BASE/api/setup" | jget "['needs_setup']")" = "False" ] || fail "setup done"
@@ -64,6 +66,14 @@ OUT=$(api "$ADMIN" PATCH /api/me '{"display_name":"Asha K","locale":"hi","theme"
 [ "$(echo "$OUT" | jget "['display_name']")" = "Asha K" ] && [ "$(echo "$OUT" | jget "['theme']")" = "saffron" ] || fail "profile update"
 ok "profile: name, language and theme"
 expect 400 "unknown theme refused" "$ADMIN" PATCH /api/me '{"theme":"neon"}'
+[ "$(api "$ADMIN" PATCH /api/me '{"tour_seen":true}' | jget "['tour_seen']")" = "True" ] || fail "tour seen"
+[ "$(api "$ADMIN" PATCH /api/me '{"checklist_hidden":true}' | jget "['checklist_hidden']")" = "True" ] || fail "checklist hidden"
+[ "$(api "$ADMIN" PATCH /api/me '{"tour_seen":false}' | jget "['tour_seen']")" = "False" ] || fail "tour again"
+api "$ADMIN" PATCH /api/me '{"tour_seen":true}' > /dev/null
+ok "the tour can be finished and shown again, the checklist put away"
+P=$(api "$ADMIN" GET /api/me/progress)
+[ "$(echo "$P" | jget "['members']")" = "1" ] && [ "$(echo "$P" | jget "['entries']")" = "0" ] || fail "progress: $P"
+ok "getting-started progress starts at nothing"
 expect 400 "unknown language refused" "$ADMIN" PATCH /api/me '{"locale":"fr"}'
 
 ROHAN=$(api "$ADMIN" POST /api/admin/users '{"username":"rohan","display_name":"Rohan","password":"rohanpass1"}' | jget "['id']")

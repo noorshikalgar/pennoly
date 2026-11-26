@@ -21,7 +21,7 @@ A second server with its own data folder (`data-test/`) and build folder (`targe
 PENNOLY_DATA_DIR=./data-test PENNOLY_BIND=127.0.0.1:8788 CARGO_TARGET_DIR=target-test cargo run -p pennoly-server
 PENNOLY_API=http://127.0.0.1:8788 pnpm --dir web exec vite dev --port 5274
 scripts/reset-test.sh      # wipe the sandbox (stop its server first)
-scripts/smoke.sh           # end-to-end API test against a fresh sandbox (179 checks)
+scripts/smoke.sh           # end-to-end API test against a fresh sandbox (182 checks)
 scripts/pentest.sh         # attacker-style checks; run after smoke.sh (uses its admin)
 python scripts/seed_demo.py   # or: a believable demo family in an empty sandbox
 ```

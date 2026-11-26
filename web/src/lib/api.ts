@@ -23,6 +23,7 @@ import type {
 	Me,
 	Member,
 	Plan,
+	Progress,
 	PlanInput,
 	SpendInput,
 	Summary,
@@ -74,7 +75,8 @@ export const api = {
 	login: (username: string, password: string) => post<Me>('/auth/login', { username, password }),
 	logout: () => post('/auth/logout'),
 	me: () => get<Me>('/me'),
-	updateMe: (b: Partial<Pick<Me, 'display_name' | 'locale' | 'theme'>>) => patch<Me>('/me', b),
+	updateMe: (b: Partial<Pick<Me, 'display_name' | 'locale' | 'theme' | 'tour_seen' | 'checklist_hidden'>>) => patch<Me>('/me', b),
+	progress: () => get<Progress>('/me/progress'),
 	changePassword: (current: string, next: string) => post('/me/password', { current, new: next }),
 	members: () => get<Member[]>('/members'),
 

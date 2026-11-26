@@ -150,6 +150,10 @@ pub struct MeResponse {
     pub user: CurrentUser,
     pub household: Option<String>,
     pub currency: String,
+    /// The welcome tour has been seen (or skipped).
+    pub tour_seen: bool,
+    /// The getting-started checklist was put away.
+    pub checklist_hidden: bool,
 }
 
 pub async fn me_for(state: &AppState, user_id: &str) -> AppResult<MeResponse> {
@@ -165,7 +169,9 @@ pub async fn me_for(state: &AppState, user_id: &str) -> AppResult<MeResponse> {
         .fetch_optional(&state.db)
         .await?
         .unwrap_or_else(|| "INR".into());
-    Ok(MeResponse { user, household, currency })
+    let (tour, checklist): (Option<i64>, Option<i64>) =
+        sqlx::query_as("SELECT tour_seen_at, checklist_hidden_at FROM users WHERE id = ?").bind(user_id).fetch_one(&state.db).await?;
+    Ok(MeResponse { user, household, currency, tour_seen: tour.is_some(), checklist_hidden: checklist.is_some() })
 }
 
 pub async fn me(State(state): State<AppState>, user: CurrentUser) -> AppResult<Json<MeResponse>> {
@@ -177,6 +183,9 @@ pub struct UpdateMe {
     display_name: Option<String>,
     locale: Option<String>,
     theme: Option<String>,
+    /// true: the tour is done; false: show it again.
+    tour_seen: Option<bool>,
+    checklist_hidden: Option<bool>,
 }
 
 pub async fn update_me(
@@ -205,6 +214,17 @@ pub async fn update_me(
     .bind(&user.id)
     .execute(&state.db)
     .await?;
+    let now = crate::db::now_ms();
+    if let Some(seen) = req.tour_seen {
+        sqlx::query("UPDATE users SET tour_seen_at = ? WHERE id = ?").bind(seen.then_some(now)).bind(&user.id).execute(&state.db).await?;
+    }
+    if let Some(hidden) = req.checklist_hidden {
+        sqlx::query("UPDATE users SET checklist_hidden_at = ? WHERE id = ?")
+            .bind(hidden.then_some(now))
+            .bind(&user.id)
+            .execute(&state.db)
+            .await?;
+    }
     Ok(Json(me_for(&state, &user.id).await?))
 }
 
@@ -260,4 +280,30 @@ pub async fn members(State(state): State<AppState>, _user: CurrentUser) -> AppRe
         .fetch_all(&state.db)
         .await?,
     ))
+}
+
+#[derive(Serialize)]
+pub struct Progress {
+    members: i64,
+    bills: i64,
+    entries: i64,
+    lists: i64,
+    budgets: i64,
+}
+
+/// How far the family has got, for the getting-started checklist. Counts
+/// only what this person may see.
+pub async fn progress(State(state): State<AppState>, user: CurrentUser) -> AppResult<Json<Progress>> {
+    let count = |sql: &'static str| {
+        let state = state.clone();
+        let id = user.id.clone();
+        async move { sqlx::query_scalar::<_, i64>(sql).bind(id).fetch_one(&state.db).await }
+    };
+    Ok(Json(Progress {
+        members: count("SELECT count(*) FROM users WHERE disabled_at IS NULL AND ? IS NOT NULL").await?,
+        bills: count("SELECT count(*) FROM bills WHERE owner_id IS NULL OR owner_id = ?").await?,
+        entries: count("SELECT count(*) FROM entries WHERE owner_id IS NULL OR owner_id = ?").await?,
+        lists: count("SELECT count(*) FROM lists WHERE ? IS NOT NULL").await?,
+        budgets: count("SELECT count(*) FROM budgets WHERE owner_id IS NULL OR owner_id = ?").await?,
+    }))
 }

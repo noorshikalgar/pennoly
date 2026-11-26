@@ -9,6 +9,7 @@
 	import EntrySheet from '$lib/components/EntrySheet.svelte';
 	import Sidebar from '$lib/components/Sidebar.svelte';
 	import TopBar from '$lib/components/TopBar.svelte';
+	import WelcomeTour from '$lib/components/WelcomeTour.svelte';
 	import { t } from '$lib/i18n/index.svelte';
 	import { changed, changes, data, loadShared, refreshAlerts } from '$lib/data.svelte';
 	import { startOutbox } from '$lib/outbox.svelte';
@@ -110,5 +111,10 @@
 
 	{#if ui.entry}
 		<EntrySheet request={ui.entry} />
+	{/if}
+
+	<!-- First sign-in (or "show the tour again"): language first, then the basics. -->
+	{#if ui.tour || !session.me.tour_seen}
+		<WelcomeTour onclose={() => (ui.tour = false)} />
 	{/if}
 {/if}

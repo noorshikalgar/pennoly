@@ -9,6 +9,7 @@
 	import CategoryIcon from '$lib/components/CategoryIcon.svelte';
 	import DayChart from '$lib/components/DayChart.svelte';
 	import EntryList from '$lib/components/EntryList.svelte';
+	import GettingStarted from '$lib/components/GettingStarted.svelte';
 	import MonthPicker from '$lib/components/MonthPicker.svelte';
 	import PaySheet from '$lib/components/PaySheet.svelte';
 	import Switch from '$lib/components/Switch.svelte';
@@ -134,6 +135,8 @@
 		</div>
 		<BookTabs />
 	</div>
+
+	{#if me.role === 'admin' && !me.checklist_hidden}<GettingStarted />{/if}
 
 	<div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
 		<div class="card p-5 col-span-2 sm:col-span-1">

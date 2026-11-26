@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { clearApiCache } from '$lib/outbox.svelte';
+	import { watchInstall } from '$lib/install.svelte';
 	import '../app.css';
 	import '@fontsource-variable/inter';
 	import '@fontsource/noto-sans-devanagari/400.css';
@@ -55,6 +56,9 @@
 			failed = true;
 		}
 	}
+
+	// The install prompt comes early; catch it for the Install buttons.
+	watchInstall();
 
 	// The service worker keeps the app (and recent data) working offline and
 	// makes it installable. Only built apps have one; the dev server does not.

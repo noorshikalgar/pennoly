@@ -34,3 +34,4 @@ deploy/pennoly-data/
 
 *.db-wal
 *.db-shm
+/site/_build/
