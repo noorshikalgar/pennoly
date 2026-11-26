@@ -1,0 +1,33 @@
+# Pennoly as a Portainer stack.
+#
+#   1. Build the image once on the server:
+#        docker build -f deploy/Dockerfile -t pennoly:latest .
+#   2. Portainer → Stacks → Add stack → Web editor → paste this file.
+#      Optional environment variables:
+#        PENNOLY_PORT             port on the host (default 8787)
+#        PENNOLY_SECURE_COOKIES   true when Pennoly is served over HTTPS
+#        PENNOLY_BACKUP_HOURS     hours between automatic backups (default 24, 0 = off)
+#        PENNOLY_BACKUP_KEEP      backups to keep (default 14)
+#        TZ                       time zone (default Asia/Kolkata)
+#   3. Deploy, open http://<server>:8787 and create the first account (the admin).
+#
+# Updating: rebuild the image, then Stacks → pennoly → "Update the stack".
+# Database changes apply on start. Everything lives in the pennoly-data volume;
+# backups are in its backups/ folder (Family members → Backups).
+
+services:
+  pennoly:
+    image: pennoly:latest
+    restart: unless-stopped
+    environment:
+      PENNOLY_SECURE_COOKIES: ${PENNOLY_SECURE_COOKIES:-false}
+      PENNOLY_BACKUP_HOURS: ${PENNOLY_BACKUP_HOURS:-24}
+      PENNOLY_BACKUP_KEEP: ${PENNOLY_BACKUP_KEEP:-14}
+      TZ: ${TZ:-Asia/Kolkata}
+    ports:
+      - "${PENNOLY_PORT:-8787}:8787"
+    volumes:
+      - pennoly-data:/data
+
+volumes:
+  pennoly-data:

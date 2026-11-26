@@ -36,6 +36,11 @@ know what next month will cost before it starts.
 - A family expense records **who paid**. The month view shows how much each person paid.
 - Roles: admin (members, settings, backups) and member.
 
+## Status
+
+All phases below are built and tested (2026-11-26), plus one extra: **settle
+up**, an even split of the family's shared costs with the fewest payments.
+
 ## Features by phase
 
 Each phase is built on its own branch, tested end to end, and merged into main.

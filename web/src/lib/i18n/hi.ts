@@ -594,6 +594,8 @@ export const hi: Record<MessageKey, string> = {
 	'settle.pays': "देंगे",
 	'settle.even': "सबने अपना हिस्सा दे दिया है।",
 
+	'home.sameAsLast': "पिछले महीने जितना ही",
+
 	'errors.generic': 'कुछ गड़बड़ हो गई। कृपया फिर से कोशिश करें।',
 	'errors.network': 'सर्वर से संपर्क नहीं हो पा रहा। अपना कनेक्शन देखें।'
 };

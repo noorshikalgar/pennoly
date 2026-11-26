@@ -18,8 +18,34 @@ use tracing_subscriber::EnvFilter;
 use crate::config::Config;
 use crate::state::AppState;
 
-#[tokio::main]
-async fn main() -> anyhow::Result<()> {
+/// `pennoly healthcheck`: asks the running server for /api/health and exits
+/// 0 or 1. For container health checks, without curl in the image.
+fn healthcheck() -> std::process::ExitCode {
+    use std::io::{Read, Write};
+    use std::time::Duration;
+    let port = Config::from_env().map(|c| c.bind.port()).unwrap_or(8787);
+    let ok = (|| -> std::io::Result<bool> {
+        let addr = std::net::SocketAddr::from(([127, 0, 0, 1], port));
+        let mut stream = std::net::TcpStream::connect_timeout(&addr, Duration::from_secs(3))?;
+        stream.set_read_timeout(Some(Duration::from_secs(3)))?;
+        stream.write_all(b"GET /api/health HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")?;
+        let mut reply = String::new();
+        stream.take(4096).read_to_string(&mut reply)?;
+        Ok(reply.starts_with("HTTP/1.1 200"))
+    })()
+    .unwrap_or(false);
+    if ok { std::process::ExitCode::SUCCESS } else { std::process::ExitCode::FAILURE }
+}
+
+fn main() -> anyhow::Result<std::process::ExitCode> {
+    if std::env::args().nth(1).as_deref() == Some("healthcheck") {
+        return Ok(healthcheck());
+    }
+    tokio::runtime::Builder::new_multi_thread().enable_all().build()?.block_on(serve())?;
+    Ok(std::process::ExitCode::SUCCESS)
+}
+
+async fn serve() -> anyhow::Result<()> {
     let _ = dotenvy::dotenv();
     if cfg!(debug_assertions) {
         let repo_env = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.env");
