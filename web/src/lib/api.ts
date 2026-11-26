@@ -4,6 +4,8 @@ import type {
 	BillInput,
 	Book,
 	BookFilter,
+	BackupFile,
+	BackupInfo,
 	Budget,
 	BudgetList,
 	Category,
@@ -23,7 +25,8 @@ import type {
 	Plan,
 	PlanInput,
 	SpendInput,
-	Summary
+	Summary,
+	YearReport
 } from './types';
 
 export class ApiError extends Error {
@@ -136,7 +139,15 @@ export const api = {
 	uncheckAll: (id: string) => post<ListWithItems>(`/lists/${id}/uncheck`),
 	listDone: (id: string, b: SpendInput & { category_id?: string | null }) => put<ListWithItems>(`/lists/${id}/done`, b),
 	listUndone: (id: string) => del(`/lists/${id}/done`),
-	suggestions: () => get<Suggestion[]>('/lists/suggestions')
+	suggestions: () => get<Suggestion[]>('/lists/suggestions'),
+
+	yearReport: (year: number, book: BookFilter) => get<YearReport>(`/reports/year?${query({ year, book })}`),
+	/** A link that downloads entries as CSV. */
+	exportUrl: (from: string, to: string, book: BookFilter) => `/api/export/entries.csv?${query({ from, to, book })}`,
+
+	backups: () => get<BackupInfo>('/admin/backups'),
+	backupNow: () => post<BackupFile>('/admin/backups'),
+	backupUrl: (name: string) => `/api/admin/backups/${encodeURIComponent(name)}`
 };
 
 /** A query string from the defined values of an object. */

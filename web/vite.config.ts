@@ -76,7 +76,11 @@ export default defineConfig({
 					runtimeCaching: [
 						{
 							urlPattern: ({ url, request, sameOrigin }) =>
-								sameOrigin && request.method === 'GET' && url.pathname.startsWith('/api/') && !url.pathname.startsWith('/api/auth/'),
+								sameOrigin &&
+								request.method === 'GET' &&
+								url.pathname.startsWith('/api/') &&
+								// Never keep sign-in answers, downloads (CSV) or database backups.
+								!/^\/api\/(auth|export|admin\/backups)\//.test(url.pathname),
 							handler: 'NetworkFirst',
 							options: {
 								cacheName: 'pennoly-api',

@@ -4,6 +4,7 @@
 	import { api } from '$lib/api';
 	import { reportError } from '$lib/actions';
 	import Avatar from '$lib/components/Avatar.svelte';
+	import BackupsCard from '$lib/components/BackupsCard.svelte';
 	import Menu, { type MenuItem } from '$lib/components/Menu.svelte';
 	import Modal from '$lib/components/Modal.svelte';
 	import { relativeTime } from '$lib/format';
@@ -144,6 +145,8 @@
 			</li>
 		{/each}
 	</ul>
+
+	<div class="mt-8"><BackupsCard /></div>
 </div>
 
 {#if menu}<Menu x={menu.x} y={menu.y} items={menu.items} onclose={() => (menu = null)} />{/if}

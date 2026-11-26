@@ -1,6 +1,7 @@
 //! Pennoly server.
 
 mod auth;
+mod backup;
 mod config;
 mod db;
 mod error;
@@ -31,6 +32,7 @@ async fn main() -> anyhow::Result<()> {
     let cfg = Config::from_env()?;
     let db = db::open(&cfg.data_dir).await?;
     let state = AppState::new(db, cfg.clone());
+    backup::schedule(state.clone());
 
     let app = app(state, &cfg);
     let listener = tokio::net::TcpListener::bind(cfg.bind).await?;

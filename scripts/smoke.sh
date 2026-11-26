@@ -541,4 +541,62 @@ ok "removing a shopped list keeps its expense"
 api "$ADMIN" DELETE "/api/lists/$L2" > /dev/null; api "$ADMIN" DELETE "/api/lists/$CL" > /dev/null
 expect 401 "lists need a signed-in member" "$ANON" GET /api/lists
 
+# --- reports, export, backups --------------------------------------------------------------
+YEAR=${MONTH%%-*}
+REP=$(api "$ADMIN" GET "/api/reports/year?year=$YEAR&book=family")
+SUMF=$(api "$ADMIN" GET "/api/summary?month=$MONTH&book=family")
+echo "$REP" | python -c "
+import sys,json
+r=json.load(sys.stdin); s=json.loads(sys.argv[1])
+assert len(r['months'])==12 and r['months'][0]['month']=='$YEAR-01', r['months'][0]
+this=[m for m in r['months'] if m['month']=='$MONTH'][0]
+assert this['expense']==s['expense'] and this['income']==s['income'], (this, s['expense'])
+assert r['expense']==sum(m['expense'] for m in r['months'])
+assert sum(c['total'] for c in r['by_category'] if c['kind']=='expense')==r['expense']
+assert r['active_months']>=1
+" "$SUMF" || fail "year report: $REP"
+ok "the year report adds up month by month and by category"
+expect 400 "a report year must be sensible" "$ADMIN" GET "/api/reports/year?year=1066"
+api "$MJ" GET "/api/reports/year?year=$YEAR&book=personal" | python -c "
+import sys,json; r=json.load(sys.stdin); assert r['by_person']==[]" || fail "personal report"
+
+# A note that a spreadsheet would run as a formula.
+api "$ADMIN" PUT "/api/entries/$(uuid)" "{\"kind\":\"expense\",\"book\":\"family\",\"amount\":12345,\"category_id\":\"$GROC\",\"date\":\"$TODAY\",\"note\":\"=HYPERLINK(\\\"http://evil\\\")\"}" > /dev/null
+CSV=$(curl -s -b "$ADMIN" "$BASE/api/export/entries.csv?from=$YEAR-01-01&to=$TODAY&book=family")
+HDR=$(curl -s -o /dev/null -D - -b "$ADMIN" "$BASE/api/export/entries.csv")
+echo "$HDR" | grep -qi '^content-type: text/csv' && echo "$HDR" | grep -qi 'attachment; filename="pennoly-' || fail "csv headers: $HDR"
+printf '%s' "$CSV" | python -c "
+import sys,csv,io
+raw=sys.stdin.read()
+assert raw.startswith('﻿Date,Type,Book,Category,Amount,Paid by,Method,Note'), raw[:80]
+rows=list(csv.reader(io.StringIO(raw.lstrip('﻿'))))
+evil=[r for r in rows if 'HYPERLINK' in r[7]]
+assert evil and evil[0][7].startswith(\"'=\"), evil
+assert evil[0][4]=='123.45' and evil[0][3]=='Groceries' and evil[0][2]=='family', evil[0]
+assert all(r[2]=='family' for r in rows[1:]), 'personal leaked'
+" || fail "csv"
+ok "the CSV export has the family's entries, amounts in rupees, and defuses formulas"
+api "$MJ" PUT "/api/entries/$(uuid)" "{\"kind\":\"expense\",\"book\":\"personal\",\"amount\":5000,\"category_id\":\"$GROC\",\"date\":\"$TODAY\",\"note\":\"Meera private\"}" > /dev/null
+curl -s -b "$MJ" "$BASE/api/export/entries.csv?book=all" | grep -q 'Meera private' || fail "own personal entries exported"
+curl -s -b "$ADMIN" "$BASE/api/export/entries.csv?book=all" | grep -q 'Meera private' && fail "someone else's personal entries exported"
+ok "an export holds your own personal entries, never someone else's"
+expect 400 "export dates must be in order" "$ADMIN" GET "/api/export/entries.csv?from=2026-12-01&to=2026-01-01"
+expect 401 "export needs a signed-in member" "$ANON" GET /api/export/entries.csv
+
+expect 403 "only an admin sees backups" "$MJ" GET /api/admin/backups
+expect 403 "only an admin takes backups" "$MJ" POST /api/admin/backups
+B=$(api "$ADMIN" POST /api/admin/backups)
+BN=$(echo "$B" | jget "['name']")
+[ "$(api "$ADMIN" GET /api/admin/backups | jget "['items'][0]['name']")" = "$BN" ] || fail "backup listed"
+ok "an admin takes a backup and sees it listed"
+curl -s -b "$ADMIN" -o "$WORK/backup.db" "$BASE/api/admin/backups/$BN"
+python -c "
+import sqlite3,sys
+c=sqlite3.connect(sys.argv[1]); n=c.execute('select count(*) from entries').fetchone()[0]; assert n>0, n
+" "$WORK/backup.db" || fail "downloaded backup is a database"
+ok "the downloaded backup is a working copy of the database"
+expect 403 "a member cannot download a backup" "$MJ" GET "/api/admin/backups/$BN"
+expect 404 "only backup names can be downloaded" "$ADMIN" GET "/api/admin/backups/pennoly.db"
+expect 404 "no climbing out of the backup folder" "$ADMIN" GET "/api/admin/backups/..%2Fpennoly.db"
+
 echo "All $pass smoke checks passed."
