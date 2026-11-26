@@ -14,7 +14,7 @@ On a computer you own, in English, हिंदी and मराठी.
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-4338ca)](LICENSE)
 ![Rust](https://img.shields.io/badge/server-Rust-b7410e)
 ![SvelteKit](https://img.shields.io/badge/web-SvelteKit-ff3e00)
-![Languages](https://img.shields.io/badge/languages-English%20·%20हिंदी%20·%20मराठी-4338ca)
+![Languages](https://img.shields.io/badge/languages-English%20%7C%20Hindi%20%7C%20Marathi-4338ca)
 
 [Website](https://noorshikalgar.github.io/pennoly/) · [हिंदी](https://noorshikalgar.github.io/pennoly/hi/) · [मराठी](https://noorshikalgar.github.io/pennoly/mr/) · [Features](#features) · [On your phone](#on-your-phone) · [Install](#install) · [Security](SECURITY.md)
 
