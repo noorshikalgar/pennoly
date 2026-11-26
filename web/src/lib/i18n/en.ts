@@ -594,6 +594,8 @@ export const en = {
 	'settle.pays': "pays",
 	'settle.even': "Everyone has paid their share.",
 
+	'home.sameAsLast': "About the same as last month",
+
 	'errors.generic': 'Something went wrong. Please try again.',
 	'errors.network': 'Cannot reach the server. Check your connection.'
 } as const;

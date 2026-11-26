@@ -594,6 +594,8 @@ export const mr: Record<MessageKey, string> = {
 	'settle.pays': "देतील",
 	'settle.even': "सगळ्यांनी आपला वाटा दिला आहे.",
 
+	'home.sameAsLast': "मागील महिन्याइतकाच",
+
 	'errors.generic': 'काहीतरी चुकले. कृपया पुन्हा प्रयत्न करा.',
 	'errors.network': 'सर्व्हरशी संपर्क होत नाही. तुमचे कनेक्शन तपासा.'
 };

@@ -139,7 +139,9 @@
 		<div class="card p-5 col-span-2 sm:col-span-1">
 			<div class="text-sm text-muted">{t('home.spent')}</div>
 			<div class="text-3xl font-bold tracking-tight tabular-nums mt-1">{formatMoney(summary?.expense ?? 0, me.currency)}</div>
-			{#if change !== null}
+			{#if change !== null && Math.round(change * 100) === 0}
+				<div class="text-xs mt-2 font-medium text-muted">{t('home.sameAsLast')}</div>
+			{:else if change !== null}
 				<div class="inline-flex items-center gap-1 text-xs mt-2 font-medium {change > 0 ? 'text-danger' : 'text-success'}">
 					{#if change > 0}<ArrowUpRight size={14} />{:else}<ArrowDownRight size={14} />{/if}
 					{t(change > 0 ? 'home.moreThanLast' : 'home.lessThanLast', { pct: Math.abs(Math.round(change * 100)) })}
