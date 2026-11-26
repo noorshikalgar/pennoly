@@ -305,3 +305,28 @@ export interface Suggestion {
 	price: number | null;
 	times: number;
 }
+
+// ---- Reports and backups ----------------------------------------------------
+
+export interface YearReport {
+	year: number;
+	months: { month: string; expense: number; income: number }[];
+	by_category: { category_id: string; kind: EntryKind; total: number; count: number }[];
+	by_person: { user_id: string | null; total: number }[];
+	expense: number;
+	income: number;
+	/** Months with any entry, for the monthly average. */
+	active_months: number;
+}
+
+export interface BackupFile {
+	name: string;
+	size: number;
+	created_at: string;
+}
+
+export interface BackupInfo {
+	every_hours: number;
+	keep: number;
+	items: BackupFile[];
+}
