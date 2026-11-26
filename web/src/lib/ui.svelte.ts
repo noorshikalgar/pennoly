@@ -7,9 +7,12 @@ export const ui = $state<{
 	sidebarOpen: boolean;
 	/** The add / edit entry sheet: `null` when closed. */
 	entry: { kind: EntryKind; edit?: Entry; preset?: Partial<Entry> } | null;
+	/** The welcome tour, opened again from Settings. */
+	tour: boolean;
 }>({
 	sidebarOpen: false,
-	entry: null
+	entry: null,
+	tour: false
 });
 
 // ---- confirm / prompt ----------------------------------------------------

@@ -12,6 +12,19 @@ export interface Me {
 	avatar_color: string;
 	household: string | null;
 	currency: string;
+	/** The welcome tour has been seen or skipped. */
+	tour_seen: boolean;
+	/** The getting-started checklist was put away. */
+	checklist_hidden: boolean;
+}
+
+/** How far the family has got, for the getting-started checklist. */
+export interface Progress {
+	members: number;
+	bills: number;
+	entries: number;
+	lists: number;
+	budgets: number;
 }
 
 export interface Member {
