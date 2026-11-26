@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { ArrowDownRight, ArrowUpRight, ChevronRight, Plus } from '@lucide/svelte';
+	import { ArrowDownRight, ArrowRight, ArrowUpRight, ChevronRight, Plus } from '@lucide/svelte';
 	import { api } from '$lib/api';
 	import { reportError } from '$lib/actions';
 	import { goto } from '$app/navigation';
@@ -11,6 +11,8 @@
 	import EntryList from '$lib/components/EntryList.svelte';
 	import MonthPicker from '$lib/components/MonthPicker.svelte';
 	import PaySheet from '$lib/components/PaySheet.svelte';
+	import Switch from '$lib/components/Switch.svelte';
+	import { settle } from '$lib/settle';
 	import { catName, category, changes, data, member, view } from '$lib/data.svelte';
 	import { formatMoney, thisMonth } from '$lib/format';
 	import { t } from '$lib/i18n/index.svelte';
@@ -57,6 +59,30 @@
 	const change = $derived(summary && summary.prev_expense > 0 ? (summary.expense - summary.prev_expense) / summary.prev_expense : null);
 	const spending = $derived(summary ? summary.by_category.filter((c) => c.kind === 'expense') : []);
 	const people = $derived(summary ? summary.by_person : []);
+
+	// Settling up: everyone in the family pays an even share of its costs.
+	let split = $state(readSplit());
+	function readSplit() {
+		try {
+			return localStorage.getItem('pennoly-split') === '1';
+		} catch {
+			return false;
+		}
+	}
+	function toggleSplit(on: boolean) {
+		split = on;
+		try {
+			localStorage.setItem('pennoly-split', on ? '1' : '0');
+		} catch {
+			/* only for this visit */
+		}
+	}
+	/** Costs paid by people still in the family (a removed member's are left out). */
+	const familySpend = $derived(people.filter((p) => p.user_id && member(p.user_id)).reduce((s, p) => s + p.total, 0));
+	const transfers = $derived(
+		split ? settle(data.members.map((m) => ({ user: m.id, paid: people.find((p) => p.user_id === m.id)?.total ?? 0 }))) : []
+	);
+	const who = (id: string) => (id === me.id ? t('entry.me') : (member(id)?.display_name ?? '?'));
 	/** Budgets per category in the books being looked at (both books add up under "All"). */
 	const budgetFor = $derived.by(() => {
 		const map = new Map<string, { amount: number; spent: number }>();
@@ -194,6 +220,26 @@
 							{/each}
 						</ul>
 						<p class="text-xs text-muted mt-3">{t('home.whoPaidHint')}</p>
+						<div class="mt-4 pt-4 border-t border-border">
+							<Switch checked={split} onchange={toggleSplit} label={t('settle.toggle')} hint={t('settle.hint')} />
+							{#if split}
+								<p class="text-sm text-muted mt-3">{t('settle.share', { amount: formatMoney(Math.round(familySpend / data.members.length), me.currency) })}</p>
+								{#if transfers.length}
+									<ul class="mt-2 space-y-2">
+										{#each transfers as tr (tr.from + tr.to)}
+											<li class="flex items-center gap-2 text-sm">
+												<span class="font-medium truncate">{who(tr.from)}</span>
+												<ArrowRight size={14} class="text-muted shrink-0" aria-label={t('settle.pays')} />
+												<span class="font-medium truncate flex-1">{who(tr.to)}</span>
+												<span class="tabular-nums font-semibold">{formatMoney(tr.amount, me.currency)}</span>
+											</li>
+										{/each}
+									</ul>
+								{:else}
+									<p class="text-sm text-success mt-2">{t('settle.even')}</p>
+								{/if}
+							{/if}
+						</div>
 					</section>
 				{/if}
 				<section class="card p-5">
