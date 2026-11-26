@@ -31,12 +31,12 @@ fingerprint() { # what the family has, as one line per kind of thing
   local jar=$1 base=$2 month; month=$(date +%Y-%m)
   {
     curl -sf -b "$jar" "$base/api/members" | python -c "import sys,json; print('members', sorted(m['username'] for m in json.load(sys.stdin)))"
-    curl -sf -b "$jar" "$base/api/summary?month=$month" | python -c "import sys,json; d=json.load(sys.stdin); print('this month', d['expense'], d['income'])"
-    curl -sf -b "$jar" "$base/api/reports/year" | python -c "import sys,json; d=json.load(sys.stdin); print('this year', d['expense'], d['income'])"
+    curl -sf -b "$jar" "$base/api/summary?month=$month" | python -c "import sys,json; d=json.load(sys.stdin); print('this month  spent Rs {:,.0f}, earned Rs {:,.0f}'.format(d['expense']/100, d['income']/100))"
+    curl -sf -b "$jar" "$base/api/reports/year" | python -c "import sys,json; d=json.load(sys.stdin); print('this year   spent Rs {:,.0f}, earned Rs {:,.0f}'.format(d['expense']/100, d['income']/100))"
     curl -sf -b "$jar" "$base/api/bills" | python -c "import sys,json; print('bills', sorted(b['name'] for b in json.load(sys.stdin)))"
     curl -sf -b "$jar" "$base/api/planned" | python -c "import sys,json; print('plans', sorted(p['name'] for p in json.load(sys.stdin)))"
     curl -sf -b "$jar" "$base/api/lists" | python -c "import sys,json; print('lists', sorted((l['name'], l['item_count']) for l in json.load(sys.stdin)))"
-    curl -sf -b "$jar" "$base/api/budgets" | python -c "import sys,json; print('budgets', sorted(b['amount'] for b in json.load(sys.stdin)['items']))"
+    curl -sf -b "$jar" "$base/api/budgets" | python -c "import sys,json; print('budgets', ', '.join('Rs {:,.0f}'.format(b['amount']/100) for b in sorted(json.load(sys.stdin)['items'], key=lambda b: b['amount'])))"
   }
 }
 
