@@ -588,6 +588,12 @@ export const hi: Record<MessageKey, string> = {
 	'backups.download': "{name} डाउनलोड करें",
 	'backups.restoreHint': "वापस लाने के लिए: Pennoly बंद करें, बैकअप को डेटा फ़ोल्डर में pennoly.db नाम से रखें, फिर चालू करें। एक कॉपी इस कंप्यूटर के बाहर भी रखें।",
 
+	'settle.toggle': "बराबर बाँटें",
+	'settle.hint': "जो परिवार ख़र्च बाँटते हैं: किसे किसको कितना देना है ताकि सबका हिस्सा बराबर हो।",
+	'settle.share': "हर व्यक्ति का हिस्सा: {amount}",
+	'settle.pays': "देंगे",
+	'settle.even': "सबने अपना हिस्सा दे दिया है।",
+
 	'errors.generic': 'कुछ गड़बड़ हो गई। कृपया फिर से कोशिश करें।',
 	'errors.network': 'सर्वर से संपर्क नहीं हो पा रहा। अपना कनेक्शन देखें।'
 };

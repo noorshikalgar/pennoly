@@ -588,6 +588,12 @@ export const en = {
 	'backups.download': "Download {name}",
 	'backups.restoreHint': "To restore: stop Pennoly, put the backup in the data folder as pennoly.db, and start it again. Keep a copy somewhere other than this computer too.",
 
+	'settle.toggle': "Split evenly",
+	'settle.hint': "For families that share costs: who should pay whom so everyone has paid the same.",
+	'settle.share': "Each person's share: {amount}",
+	'settle.pays': "pays",
+	'settle.even': "Everyone has paid their share.",
+
 	'errors.generic': 'Something went wrong. Please try again.',
 	'errors.network': 'Cannot reach the server. Check your connection.'
 } as const;
