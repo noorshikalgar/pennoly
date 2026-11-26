@@ -18,6 +18,6 @@
 		<circle cx="32" cy="39" r="9.5" fill="none" stroke="#A9AAEC" stroke-width="2.6" />
 	</svg>
 	{#if wordmark}
-		<span class="font-bold tracking-[-0.03em] text-text leading-none" style="font-size:{Math.round(size * 0.66)}px">Pennoly</span>
+		<span translate="no" class="font-bold tracking-[-0.03em] text-text leading-none" style="font-size:{Math.round(size * 0.66)}px">Pennoly</span>
 	{/if}
 </span>

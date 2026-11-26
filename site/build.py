@@ -17,6 +17,8 @@ HERE = Path(__file__).parent
 OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else HERE / "_build"
 SITE = "https://noorshikalgar.github.io/pennoly"
 LANGS = ["en", "hi", "mr"]
+NAME = '<span translate="no">Pennoly</span>'
+ATTRIBUTE_KEYS = {"title", "description", "og_locale", "nav_label"}
 
 template = (HERE / "template.html").read_text(encoding="utf-8")
 strings = json.loads((HERE / "strings.json").read_text(encoding="utf-8"))
@@ -39,6 +41,12 @@ for icon in ["icon.svg", "icon-192.png"]:
 for lang in LANGS:
     sub = "" if lang == "en" else f"{lang}/"
     values = {k: html.escape(v) for k, v in strings[lang].items()}
+    # Translation tools (Chrome's "translate this page") turn the name into
+    # a word ("Penny"); mark it as not to be translated wherever it is text.
+    # Values used inside attributes (title, description, alt) stay plain.
+    for k, v in values.items():
+        if k not in ATTRIBUTE_KEYS and not k.startswith("alt_"):
+            values[k] = v.replace("Pennoly", NAME)
     values.update(
         lang=lang,
         root="" if lang == "en" else "../",
